@@ -39,6 +39,7 @@ export function AddApartmentModal({
   const [telephone, setTelephone] = useState('');
   const [sousCompteurSerie, setSousCompteurSerie] = useState('');
   const [statutOccupation, setStatutOccupation] = useState<'occupe' | 'non_occupe'>('occupe');
+  const [poids, setPoids] = useState<0 | 25 | 50 | 75 | 100>(100);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -194,6 +195,9 @@ export function AddApartmentModal({
       setTelephone(existing.telephone);
       setSousCompteurSerie(existing.sousCompteurSerie);
       setStatutOccupation(existing.statutOccupation);
+      setPoids(
+        existing.statutOccupation === 'occupe' ? 100 : (existing.poids ?? 0)
+      );
       setBlocAuto(true);
       setPrefilledExisting(true);
       return;
@@ -242,12 +246,15 @@ export function AddApartmentModal({
           telephone,
           sousCompteurSerie,
           statutOccupation,
+          poids: statutOccupation === 'occupe' ? 100 : poids,
         }),
       });
       setNumero('');
       setOccupantNom('');
       setTelephone('');
       setSousCompteurSerie('');
+      setStatutOccupation('occupe');
+      setPoids(100);
       setBlocAuto(false);
       setPrefilledExisting(false);
       await onSuccess();
@@ -546,7 +553,14 @@ export function AddApartmentModal({
                     <button
                       key={item.key}
                       type="button"
-                      onClick={() => setStatutOccupation(item.key)}
+                      onClick={() => {
+                        setStatutOccupation(item.key);
+                        if (item.key === 'occupe') {
+                          setPoids(100);
+                        } else if (statutOccupation === 'occupe') {
+                          setPoids(0);
+                        }
+                      }}
                       className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                         active
                           ? 'bg-white dark:bg-slate-950 text-[#16324F] dark:text-white shadow-sm'
@@ -560,6 +574,41 @@ export function AddApartmentModal({
               </div>
             </div>
           </div>
+
+          {statutOccupation === 'non_occupe' && (
+            <div className="p-3.5 rounded-2xl bg-amber-50/75 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/60 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-amber-950 dark:text-amber-200">
+                  {t('vacantCommonRateLabel')}
+                </span>
+                <span className="text-xs font-bold font-mono-tabular text-amber-900 dark:text-amber-300">
+                  {poids}%
+                </span>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5 p-1 bg-white/80 dark:bg-slate-900/80 rounded-xl border border-amber-200/60 dark:border-amber-800/50">
+                {([0, 25, 50, 75, 100] as const).map((tier) => {
+                  const active = poids === tier;
+                  return (
+                    <button
+                      key={tier}
+                      type="button"
+                      onClick={() => setPoids(tier)}
+                      className={`min-h-[34px] rounded-lg text-xs font-bold font-mono-tabular transition-all cursor-pointer ${
+                        active
+                          ? 'bg-[#16324F] dark:bg-blue-600 text-white shadow-sm'
+                          : 'text-slate-700 dark:text-slate-300 hover:bg-amber-100/70 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      {tier}%
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80">
+                {t('vacantCommonRateHint')}
+              </p>
+            </div>
+          )}
 
           {duplicateMeterLot && (
             <div

@@ -517,83 +517,128 @@ export function BillingBreakdownModal({
                 </div>
 
                 <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 space-y-2">
-                  {displayQuarter.tauxCommunsNonOccupe > 0 &&
-                  displayQuarter.tauxCommunsNonOccupe < 100 &&
-                  displayQuarter.vacantLots > 0 ? (
-                    <>
-                      <p className="text-[11px] text-amber-950/90 dark:text-amber-200 leading-relaxed">
-                        {t('weightedPartsFormulaNote')}{' '}
-                        <strong dir="ltr" className="font-mono-tabular">
-                          {displayQuarter.tauxCommunsNonOccupe}%
-                        </strong>{' '}
-                        :{' '}
-                        <span dir="ltr" className="font-mono-tabular font-semibold">
-                          ({displayQuarter.occupiedLots} × 1) + (
-                          {displayQuarter.vacantLots} ×{' '}
-                          {displayQuarter.tauxCommunsNonOccupe}%) ={' '}
-                          {displayQuarter.totalPartsCommuns} {t('partsWord')}
-                        </span>
-                      </p>
-                      <div className="flex items-center justify-between gap-2 text-xs sm:text-sm flex-wrap">
-                        <span className="text-amber-950 dark:text-amber-100 font-medium">
-                          {t('occupiedShareLabel')} (
-                          <span dir="ltr" className="font-mono-tabular">
-                            {fmtNum(displayQuarter.montantLieuxCommunsDa, 2)}{' '}
-                            {da} ÷ {displayQuarter.totalPartsCommuns}
-                          </span>
-                          )
-                        </span>
-                        <span
-                          dir="ltr"
-                          className="font-mono-tabular font-extrabold text-amber-950 dark:text-amber-100 shrink-0"
-                        >
-                          = {fmtNum(displayQuarter.partCommunsParLotDa, 2)} {da}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between gap-2 text-xs sm:text-sm flex-wrap pt-1.5 border-t border-amber-200/70 dark:border-amber-800/60">
-                        <span className="text-amber-950 dark:text-amber-100 font-medium">
-                          {t('vacantShareLabel')} (
-                          <span dir="ltr" className="font-mono-tabular">
-                            {displayQuarter.tauxCommunsNonOccupe}%
-                          </span>
-                          )
-                        </span>
-                        <span
-                          dir="ltr"
-                          className="font-mono-tabular font-extrabold text-amber-950 dark:text-amber-100 shrink-0"
-                        >
-                          = {fmtNum(displayQuarter.partCommunsNonOccupeDa, 2)}{' '}
-                          {da}
-                        </span>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="flex items-center justify-between gap-2 text-xs sm:text-sm flex-wrap">
-                        <span className="text-amber-950 dark:text-amber-100 font-medium">
-                          <span dir="ltr" className="font-mono-tabular">
-                            {fmtNum(displayQuarter.montantLieuxCommunsDa, 2)}{' '}
-                            {da} ÷{' '}
-                            <strong>
-                              {displayQuarter.nbLotsPartageCommuns}
+                  {(() => {
+                    const vacantReadings = !showExample
+                      ? readings.filter((r) => r.statutOccupation === 'non_occupe')
+                      : [];
+                    const distinctVacantTiers = Array.from(
+                      new Set(vacantReadings.map((r) => r.partCommunsPoids))
+                    );
+                    const hasCustomPerLotRates =
+                      vacantReadings.length > 0 &&
+                      (distinctVacantTiers.length > 1 ||
+                        (distinctVacantTiers.length === 1 &&
+                          distinctVacantTiers[0] !==
+                            displayQuarter.tauxCommunsNonOccupe));
+
+                    if (hasCustomPerLotRates) {
+                      return (
+                        <>
+                          <p className="text-[11px] text-amber-950/90 dark:text-amber-200 leading-relaxed">
+                            {t('mixedRatesPartsLabel')} :{' '}
+                            <strong dir="ltr" className="font-mono-tabular">
+                              {displayQuarter.totalPartsCommuns} {t('partsWord')}
                             </strong>
-                          </span>{' '}
-                          {t('participatingLotsLabel')}
-                        </span>
-                        <span
-                          dir="ltr"
-                          className="font-mono-tabular font-extrabold text-amber-950 dark:text-amber-100 shrink-0"
-                        >
-                          = {fmtNum(displayQuarter.partCommunsParLotDa, 2)} {da}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-amber-900/80 dark:text-amber-200/85">
-                        {displayQuarter.tauxCommunsNonOccupe === 100
-                          ? t('allLotsShareNote')
-                          : t('emptyLotsZeroNote')}
-                      </p>
-                    </>
-                  )}
+                          </p>
+                          <div className="flex items-center justify-between gap-2 text-xs sm:text-sm flex-wrap">
+                            <span className="text-amber-950 dark:text-amber-100 font-medium">
+                              {t('occupiedShareLabel')} (
+                              <span dir="ltr" className="font-mono-tabular">
+                                {fmtNum(displayQuarter.montantLieuxCommunsDa, 2)}{' '}
+                                {da} ÷ {displayQuarter.totalPartsCommuns}
+                              </span>
+                              )
+                            </span>
+                            <span
+                              dir="ltr"
+                              className="font-mono-tabular font-extrabold text-amber-950 dark:text-amber-100 shrink-0"
+                            >
+                              = {fmtNum(displayQuarter.partCommunsParLotDa, 2)}{' '}
+                              {da}
+                            </span>
+                          </div>
+                        </>
+                      );
+                    }
+
+                    return displayQuarter.tauxCommunsNonOccupe > 0 &&
+                      displayQuarter.tauxCommunsNonOccupe < 100 &&
+                      displayQuarter.vacantLots > 0 ? (
+                      <>
+                        <p className="text-[11px] text-amber-950/90 dark:text-amber-200 leading-relaxed">
+                          {t('weightedPartsFormulaNote')}{' '}
+                          <strong dir="ltr" className="font-mono-tabular">
+                            {displayQuarter.tauxCommunsNonOccupe}%
+                          </strong>{' '}
+                          :{' '}
+                          <span dir="ltr" className="font-mono-tabular font-semibold">
+                            ({displayQuarter.occupiedLots} × 1) + (
+                            {displayQuarter.vacantLots} ×{' '}
+                            {displayQuarter.tauxCommunsNonOccupe}%) ={' '}
+                            {displayQuarter.totalPartsCommuns} {t('partsWord')}
+                          </span>
+                        </p>
+                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm flex-wrap">
+                          <span className="text-amber-950 dark:text-amber-100 font-medium">
+                            {t('occupiedShareLabel')} (
+                            <span dir="ltr" className="font-mono-tabular">
+                              {fmtNum(displayQuarter.montantLieuxCommunsDa, 2)}{' '}
+                              {da} ÷ {displayQuarter.totalPartsCommuns}
+                            </span>
+                            )
+                          </span>
+                          <span
+                            dir="ltr"
+                            className="font-mono-tabular font-extrabold text-amber-950 dark:text-amber-100 shrink-0"
+                          >
+                            = {fmtNum(displayQuarter.partCommunsParLotDa, 2)} {da}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm flex-wrap pt-1.5 border-t border-amber-200/70 dark:border-amber-800/60">
+                          <span className="text-amber-950 dark:text-amber-100 font-medium">
+                            {t('vacantShareLabel')} (
+                            <span dir="ltr" className="font-mono-tabular">
+                              {displayQuarter.tauxCommunsNonOccupe}%
+                            </span>
+                            )
+                          </span>
+                          <span
+                            dir="ltr"
+                            className="font-mono-tabular font-extrabold text-amber-950 dark:text-amber-100 shrink-0"
+                          >
+                            = {fmtNum(displayQuarter.partCommunsNonOccupeDa, 2)}{' '}
+                            {da}
+                          </span>
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="flex items-center justify-between gap-2 text-xs sm:text-sm flex-wrap">
+                          <span className="text-amber-950 dark:text-amber-100 font-medium">
+                            <span dir="ltr" className="font-mono-tabular">
+                              {fmtNum(displayQuarter.montantLieuxCommunsDa, 2)}{' '}
+                              {da} ÷{' '}
+                              <strong>
+                                {displayQuarter.nbLotsPartageCommuns}
+                              </strong>
+                            </span>{' '}
+                            {t('participatingLotsLabel')}
+                          </span>
+                          <span
+                            dir="ltr"
+                            className="font-mono-tabular font-extrabold text-amber-950 dark:text-amber-100 shrink-0"
+                          >
+                            = {fmtNum(displayQuarter.partCommunsParLotDa, 2)} {da}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-amber-900/80 dark:text-amber-200/85">
+                          {displayQuarter.tauxCommunsNonOccupe === 100
+                            ? t('allLotsShareNote')
+                            : t('emptyLotsZeroNote')}
+                        </p>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -617,7 +662,7 @@ export function BillingBreakdownModal({
                     >
                       {displayReading.statutOccupation === 'occupe'
                         ? t('occupied')
-                        : t('empty')}
+                        : `${t('empty')} (${displayReading.partCommunsPoids}%)`}
                     </span>
                   </div>
 

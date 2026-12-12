@@ -360,7 +360,7 @@ async function startServer() {
     if (!Number.isInteger(id) || id <= 0) {
       return res.status(400).json({ error: 'Identifiant invalide.' });
     }
-    const { statutOccupation } = req.body || {};
+    const { statutOccupation, poids } = req.body || {};
     if (statutOccupation !== 'occupe' && statutOccupation !== 'non_occupe') {
       return res.status(400).json({ error: "Statut d'occupation invalide." });
     }
@@ -368,7 +368,8 @@ async function startServer() {
       const updated = await updateOccupationStatus(
         req.dbUser!,
         id,
-        statutOccupation
+        statutOccupation,
+        typeof poids === 'number' ? poids : undefined
       );
       res.json({ apartment: updated });
     } catch (error: unknown) {

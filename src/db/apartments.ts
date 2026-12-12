@@ -63,6 +63,36 @@ function delegateRoleForBloc(bloc: string): 'delegue_a' | 'delegue_b' | 'delegue
 }
 
 const VALID_BLOCS = ['A', 'B', 'C'] as const;
+const VALID_VACANT_RATES = [0, 25, 50, 75, 100] as const;
+type VacantRate = (typeof VALID_VACANT_RATES)[number];
+
+function normalizeVacantRate(
+  raw: unknown,
+  statutOccupation?: string | null
+): VacantRate {
+  if (statutOccupation === 'occupe') return 100;
+  if (
+    typeof raw === 'number' &&
+    (VALID_VACANT_RATES as readonly number[]).includes(raw)
+  ) {
+    return raw as VacantRate;
+  }
+  return statutOccupation === 'non_occupe' ? 0 : 100;
+}
+
+function parseOptionalVacantRate(raw: unknown): VacantRate | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined;
+  const num = typeof raw === 'number' ? raw : Number(raw);
+  if (
+    !Number.isInteger(num) ||
+    !(VALID_VACANT_RATES as readonly number[]).includes(num)
+  ) {
+    throw new Error(
+      'Le taux des parties communes doit être 0 %, 25 %, 50 %, 75 % ou 100 %.'
+    );
+  }
+  return num as VacantRate;
+}
 
 export const APARTMENT_START_NUM = 29;
 export const APARTMENT_END_NUM = 64;
@@ -1053,6 +1083,7 @@ export async function getApartmentsForUser(viewer: DbUser) {
         departConfirmeParUid: row.departConfirmeParUid,
         departContestationMotif: row.departContestationMotif,
         statutOccupation: row.statutOccupation,
+        poids: normalizeVacantRate(row.poids, row.statutOccupation),
         couleurListe,
         soldeDepartElectricite: showPrivateDetails ? row.soldeDepartElectricite : null,
         soldeDepartAppelsFonds: showPrivateDetails ? row.soldeDepartAppelsFonds : null,
@@ -1274,6 +1305,7 @@ export async function upsertApartmentByNumero(
     telephone?: string;
     sousCompteurSerie?: string;
     statutOccupation?: 'occupe' | 'non_occupe';
+    poids?: number;
   }
 ) {
   const effectivePerms = await getEffectivePermissionsForUser(actor);
@@ -1319,6 +1351,7 @@ export async function upsertApartmentByNumero(
 
   const nextStatut: 'occupe' | 'non_occupe' =
     payload.statutOccupation === 'non_occupe' ? 'non_occupe' : 'occupe';
+  const requestedPoids = parseOptionalVacantRate(payload.poids);
 
   try {
     const cleanSousCompteur =
@@ -1360,6 +1393,15 @@ export async function upsertApartmentByNumero(
         );
       }
 
+      const nextPoids: VacantRate =
+        nextStatut === 'occupe'
+          ? 100
+          : requestedPoids !== undefined
+            ? requestedPoids
+            : existing.statutOccupation === 'non_occupe'
+              ? normalizeVacantRate(existing.poids, 'non_occupe')
+              : 0;
+
       const [updated] = await db
         .update(apartments)
         .set({
@@ -1378,6 +1420,7 @@ export async function upsertApartmentByNumero(
               ? payload.sousCompteurSerie.trim()
               : existing.sousCompteurSerie,
           statutOccupation: nextStatut,
+          poids: nextPoids,
           updatedAt: new Date(),
         })
         .where(eq(apartments.id, existing.id))
@@ -1458,7 +1501,7 @@ export async function upsertApartmentByNumero(
         indexCourant: null,
         departStatut: 'a_saisir',
         statutOccupation: nextStatut,
-        poids: 100,
+        poids: nextStatut === 'occupe' ? 100 : (requestedPoids ?? 0),
         pvAgRef: '',
         soldeElectricite: '0.00',
         soldeAppelsFonds: '0.00',
@@ -1511,10 +1554,7 @@ export async function upsertApartmentByNumero(
     return created;
   } catch (error) {
     console.error('Database query failed in upsertApartmentByNumero:', error);
-    if (error instanceof Error && !error.message.startsWith('Database')) {
-      throw error;
-    }
-    throw new Error("Impossible d'enregistrer l'appartement.", { cause: error });
+    rethrowCleanDbError(error, "Impossible d'enregistrer l'appartement.");
   }
 }
 
@@ -1567,7 +1607,8 @@ export async function deleteApartmentLot(actor: DbUser, apartmentId: number) {
 export async function updateOccupationStatus(
   actor: DbUser,
   apartmentId: number,
-  statutOccupation: 'occupe' | 'non_occupe'
+  statutOccupation: 'occupe' | 'non_occupe',
+  poids?: number
 ) {
   const effectivePerms = await getEffectivePermissionsForUser(actor);
   if (!effectivePerms.canManageOccupation) {
@@ -1578,6 +1619,8 @@ export async function updateOccupationStatus(
       'Règle anti-fraude : vous ne pouvez pas modifier le statut de votre propre appartement.'
     );
   }
+
+  const requestedPoids = parseOptionalVacantRate(poids);
 
   try {
     const [existing] = await db
@@ -1596,10 +1639,20 @@ export async function updateOccupationStatus(
       );
     }
 
+    const nextPoids: VacantRate =
+      statutOccupation === 'occupe'
+        ? 100
+        : requestedPoids !== undefined
+          ? requestedPoids
+          : existing.statutOccupation === 'non_occupe'
+            ? normalizeVacantRate(existing.poids, 'non_occupe')
+            : 0;
+
     const [updated] = await db
       .update(apartments)
       .set({
         statutOccupation,
+        poids: nextPoids,
         updatedAt: new Date(),
       })
       .where(eq(apartments.id, apartmentId))
@@ -1608,15 +1661,18 @@ export async function updateOccupationStatus(
     await logAudit(
       actor,
       'UPDATE_OCCUPATION_STATUS',
-      `Appt ${updated.numero} : statut="${statutOccupation === 'occupe' ? 'Occupé' : 'Vide'}".`,
+      `Appt ${updated.numero} : statut="${
+        statutOccupation === 'occupe'
+          ? 'Occupé'
+          : `Vide (communs ${nextPoids}%)`
+      }".`,
       apartmentId
     );
 
     return updated;
   } catch (error) {
     console.error('Database query failed in updateOccupationStatus:', error);
-    if (error instanceof Error) throw error;
-    throw new Error('Erreur lors de la mise à jour du statut.', { cause: error });
+    rethrowCleanDbError(error, 'Erreur lors de la mise à jour du statut.');
   }
 }
 

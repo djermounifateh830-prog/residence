@@ -2,6 +2,7 @@ import { Component, ErrorInfo, ReactNode, useCallback, useEffect, useMemo, useSt
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import {
   Building2,
+  Calculator,
   FileText,
   Gauge,
   Plus,
@@ -39,6 +40,7 @@ import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { TreasuryView } from './components/TreasuryView';
 import { BillingBreakdownModal } from './components/BillingBreakdownModal';
 import { QuarterReadingsModal } from './components/QuarterReadingsModal';
+import { CalculatorModal } from './components/CalculatorModal';
 
 type ActiveTab = 'apartments' | 'sources' | 'treasury' | 'users' | 'audit';
 
@@ -133,6 +135,7 @@ export default function App() {
   const [showAddModal, setShowAddModal] = useState(false);
   const [showBlocModal, setShowBlocModal] = useState(false);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [showCalculator, setShowCalculator] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
@@ -461,6 +464,18 @@ export default function App() {
         )}
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          {authCred && (
+            <button
+              type="button"
+              onClick={() => setShowCalculator((prev) => !prev)}
+              aria-label={t('calculatorTitle')}
+              title={t('calculatorTitle')}
+              className="min-h-[36px] min-w-[36px] px-2 sm:px-2.5 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors shrink-0 cursor-pointer"
+            >
+              <Calculator className="w-4 h-4 text-[#0F2942] dark:text-blue-400" />
+              <span className="hidden lg:inline">{t('calculatorTitle')}</span>
+            </button>
+          )}
           <ThemeSwitcher />
           <LanguageSwitcher compact />
           {authCred && (
@@ -809,6 +824,10 @@ export default function App() {
             authCred={authCred}
             onClose={() => setShowPasswordModal(false)}
             onSuccess={() => loadResidenceData(authCred)}
+          />
+          <CalculatorModal
+            isOpen={showCalculator}
+            onClose={() => setShowCalculator(false)}
           />
         </>
       )}

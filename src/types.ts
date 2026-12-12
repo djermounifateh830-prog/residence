@@ -72,6 +72,7 @@ export interface Apartment {
   departConfirmeParUid: string | null;
   departContestationMotif: string;
   statutOccupation: OccupationStatut;
+  poids: 0 | 25 | 50 | 75 | 100;
   couleurListe: 'vert' | 'rouge';
   soldeDepartElectricite: string | null;
   soldeDepartAppelsFonds: string | null;

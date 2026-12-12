@@ -188,6 +188,8 @@ const TRANSLATIONS = {
     antiFraudOcc:
       'Règle anti-fraude : vous ne pouvez pas modifier le statut de votre propre appartement. Un autre responsable ou le contrôleur doit le faire.',
     validateOccBtn: 'Valider Occupé / Vide',
+    vacantCommonRateLabel: 'Taux parties communes (appartement vide)',
+    vacantCommonRateHint: '0 % = exonéré des communs · 100 % = part complète',
     markerStartIndexTitle: 'Index de départ du marqueur',
     savedValue: 'Valeur enregistrée :',
     notEntered: 'Non saisi',
@@ -545,6 +547,12 @@ const TRANSLATIONS = {
     weightedPartsFormulaNote:
       'Chaque occupé = 1 part (100 %), chaque non occupé =',
     exemptVacantZeroPct: '0 DA (non occupé · 0 %)',
+    mixedRatesPartsLabel: 'Total des parts pondérées selon chaque lot',
+    calculatorTitle: 'Calculatrice',
+    copyResult: 'Copier',
+    copiedResult: 'Copié',
+    calculatorHistory: 'Historique',
+    clearHistory: 'Effacer',
   },
 
   ar: {
@@ -714,6 +722,8 @@ const TRANSLATIONS = {
     antiFraudOcc:
       'قاعدة منع التحايل: لا يمكنك تعديل حالة شقتك الخاصة. يجب أن يقوم بذلك مسؤول آخر أو المراقب.',
     validateOccBtn: 'تأكيد مسكونة / شاغرة',
+    vacantCommonRateLabel: 'نسبة الأجزاء المشتركة (شقة شاغرة)',
+    vacantCommonRateHint: '0% = معفى من الأجزاء المشتركة · 100% = حصة كاملة',
     markerStartIndexTitle: 'مؤشر بداية العداد الفرعي',
     savedValue: 'القيمة المسجلة:',
     notEntered: 'غير مدخل',
@@ -1066,6 +1076,12 @@ const TRANSLATIONS = {
     weightedPartsFormulaNote:
       'كل شقة مسكونة = 1 حصة (100%)، وكل شقة شاغرة =',
     exemptVacantZeroPct: '0 دج (شاغرة · 0%)',
+    mixedRatesPartsLabel: 'مجموع الحصص المرجحة حسب كل شقة',
+    calculatorTitle: 'آلة حاسبة',
+    copyResult: 'نسخ',
+    copiedResult: 'تم النسخ',
+    calculatorHistory: 'السجل',
+    clearHistory: 'مسح',
   },
 
   en: {
@@ -1235,6 +1251,8 @@ const TRANSLATIONS = {
     antiFraudOcc:
       'Anti-fraud rule: you cannot change your own apartment status. Another manager or controller must do it.',
     validateOccBtn: 'Confirm Occupied / Vacant',
+    vacantCommonRateLabel: 'Common-area rate (vacant lot)',
+    vacantCommonRateHint: '0% = exempt from commons · 100% = full share',
     markerStartIndexTitle: 'Sub-meter starting index',
     savedValue: 'Saved value:',
     notEntered: 'Not set',
@@ -1590,6 +1608,12 @@ const TRANSLATIONS = {
     weightedPartsFormulaNote:
       'Each occupied lot = 1 share (100%), each vacant lot =',
     exemptVacantZeroPct: '0 DA (vacant · 0%)',
+    mixedRatesPartsLabel: 'Weighted total shares by apartment',
+    calculatorTitle: 'Calculator',
+    copyResult: 'Copy',
+    copiedResult: 'Copied',
+    calculatorHistory: 'History',
+    clearHistory: 'Clear',
   },
 } as const;
 

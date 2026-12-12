@@ -74,6 +74,7 @@ export function ApartmentDrawer({
 
   const [statutOccupation, setStatutOccupation] =
     useState<OccupationStatut>('occupe');
+  const [poids, setPoids] = useState<0 | 25 | 50 | 75 | 100>(100);
 
   const [indexDepartInput, setIndexDepartInput] = useState('');
   const [contestationMotif, setContestationMotif] = useState('');
@@ -117,6 +118,15 @@ export function ApartmentDrawer({
     setCoefficient(apartment.coefficient);
     setPeutSaisirIndex(apartment.peutSaisirIndex);
     setStatutOccupation(apartment.statutOccupation);
+    const validPoids: 0 | 25 | 50 | 75 | 100 =
+      apartment.poids === 0 ||
+      apartment.poids === 25 ||
+      apartment.poids === 50 ||
+      apartment.poids === 75 ||
+      apartment.poids === 100
+        ? apartment.poids
+        : 100;
+    setPoids(apartment.statutOccupation === 'occupe' ? 100 : validPoids);
     setIndexDepartInput(apartment.indexDepart || '');
     setQuarterNewIndex(lotQuarterReading?.nouveauIndex ?? '');
     setContestationMotif('');
@@ -259,62 +269,225 @@ export function ApartmentDrawer({
           Boolean(myPermissions?.canValidateIndex))) ||
       (isLinkedOccupant && apartment.peutSaisirIndex));
 
-  const handleSaveQuarterNewIndex = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeBillingQuarter) return;
-    setSaving(true);
-    setError(null);
-    setSuccessMsg(null);
-    try {
-      await apiRequest(
-        authCred,
-        `/api/billing/quarters/${activeBillingQuarter.id}/readings`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            apartmentId: apartment.id,
-            nouveauIndex: quarterNewIndex,
-          }),
-        }
-      );
-      await onUpdated();
-      onClose();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Enregistrement impossible.');
-    } finally {
-      setSaving(false);
-    }
+  const validAptPoids: 0 | 25 | 50 | 75 | 100 =
+    apartment.poids === 0 ||
+    apartment.poids === 25 ||
+    apartment.poids === 50 ||
+    apartment.poids === 75 ||
+    apartment.poids === 100
+      ? apartment.poids
+      : 100;
+
+  const cleanNumVal = numero.trim().toLowerCase();
+  const dupNumeroLot =
+    canEditFiches && cleanNumVal
+      ? apartmentsList.find(
+          (a) =>
+            a.id !== apartment.id &&
+            a.numero.trim().toLowerCase() === cleanNumVal
+        ) || null
+      : null;
+
+  const cleanMeterVal = sousCompteurSerie.trim().toLowerCase();
+  const dupMeterLot =
+    canEditFiches && cleanMeterVal
+      ? apartmentsList.find(
+          (a) =>
+            a.id !== apartment.id &&
+            a.sousCompteurSerie.trim().toLowerCase() === cleanMeterVal
+        ) || null
+      : null;
+
+  const buildSignedStartingBalance = (
+    sign: 'dette' | 'avance',
+    raw: string
+  ) => {
+    const cleaned = raw.trim().replace(',', '.').replace(/^[+-]/, '') || '0';
+    if (Number(cleaned) === 0) return '0';
+    return sign === 'dette' ? `-${cleaned}` : cleaned;
   };
 
-  const handleSaveStartingBalances = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const normalizedInitialFloor = ['1', '2', '3', '4', '5', '6'].includes(
+    apartment.etage
+  )
+    ? apartment.etage
+    : '1';
+
+  const metadataDirty =
+    canEditFiches &&
+    (bloc !== apartment.bloc ||
+      numero.trim().toUpperCase() !== apartment.numero.trim().toUpperCase() ||
+      etage !== normalizedInitialFloor ||
+      occupantNom.trim() !== apartment.occupantNom.trim() ||
+      telephone.trim() !== apartment.telephone.trim() ||
+      sousCompteurSerie.trim() !== apartment.sousCompteurSerie.trim() ||
+      coefficient.trim() !== apartment.coefficient.trim() ||
+      peutSaisirIndex !== apartment.peutSaisirIndex);
+
+  const occupationDirty =
+    canEditStatus &&
+    (statutOccupation !== apartment.statutOccupation ||
+      (statutOccupation === 'non_occupe' && poids !== validAptPoids));
+
+  const nextElecDepartStr = buildSignedStartingBalance(
+    elecDepartSign,
+    elecDepartAmt
+  );
+  const nextFondsDepartStr = buildSignedStartingBalance(
+    fondsDepartSign,
+    fondsDepartAmt
+  );
+  const prevElecDepartNum = Number(apartment.soldeDepartElectricite ?? '0');
+  const prevFondsDepartNum = Number(apartment.soldeDepartAppelsFonds ?? '0');
+  const nextElecDepartNum = Number(nextElecDepartStr);
+  const nextFondsDepartNum = Number(nextFondsDepartStr);
+
+  const startingBalDirty =
+    canEditStartingBal &&
+    (!Number.isFinite(nextElecDepartNum) ||
+      !Number.isFinite(nextFondsDepartNum) ||
+      nextElecDepartNum !== prevElecDepartNum ||
+      nextFondsDepartNum !== prevFondsDepartNum);
+
+  const initialIndexDirty =
+    currentUser.role === 'super_admin' &&
+    indexDepartInput.trim() !== '' &&
+    indexDepartInput.trim() !== (apartment.indexDepart ?? '').trim();
+
+  const quarterReadingDirty =
+    canEditQuarterReading &&
+    activeBillingQuarter !== null &&
+    quarterNewIndex.trim() !== '' &&
+    quarterNewIndex.trim() !== (lotQuarterReading?.nouveauIndex ?? '').trim();
+
+  const canSaveAnySection =
+    canEditFiches ||
+    canEditStatus ||
+    canEditStartingBal ||
+    canEditQuarterReading ||
+    currentUser.role === 'super_admin';
+
+  const hasPendingChanges =
+    metadataDirty ||
+    occupationDirty ||
+    startingBalDirty ||
+    initialIndexDirty ||
+    quarterReadingDirty;
+
+  const handleSaveAll = async () => {
+    if (dupNumeroLot) {
+      setError(
+        t('duplicateAptNumWarn')
+          .replace('{num}', dupNumeroLot.numero)
+          .replace('{bloc}', dupNumeroLot.bloc)
+      );
+      return;
+    }
+    if (dupMeterLot) {
+      setError(
+        t('duplicateMeterWarn')
+          .replace('{num}', dupMeterLot.numero)
+          .replace('{bloc}', dupMeterLot.bloc)
+      );
+      return;
+    }
+    if (!hasPendingChanges) {
+      onClose();
+      return;
+    }
+
     setSaving(true);
     setError(null);
     setSuccessMsg(null);
-
-    const buildSigned = (sign: 'dette' | 'avance', raw: string) => {
-      const cleaned = raw.trim().replace(',', '.').replace(/^[+-]/, '') || '0';
-      if (Number(cleaned) === 0) return '0';
-      return sign === 'dette' ? `-${cleaned}` : cleaned;
-    };
+    let anySaved = false;
 
     try {
-      await apiRequest(authCred, `/api/apartments/${apartment.id}/starting-balances`, {
-        method: 'POST',
-        body: JSON.stringify({
-          soldeDepartElectricite: buildSigned(elecDepartSign, elecDepartAmt),
-          soldeDepartAppelsFonds: buildSigned(fondsDepartSign, fondsDepartAmt),
-        }),
-      });
-      setShowStartingBalForm(false);
+      if (metadataDirty) {
+        await apiRequest(authCred, `/api/apartments/${apartment.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            bloc,
+            numero,
+            etage,
+            occupantNom,
+            telephone,
+            sousCompteurSerie,
+            coefficient,
+            peutSaisirIndex,
+          }),
+        });
+        anySaved = true;
+      }
+
+      if (occupationDirty) {
+        await apiRequest(
+          authCred,
+          `/api/apartments/${apartment.id}/occupation`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              statutOccupation,
+              poids: statutOccupation === 'occupe' ? 100 : poids,
+            }),
+          }
+        );
+        anySaved = true;
+      }
+
+      if (startingBalDirty) {
+        await apiRequest(
+          authCred,
+          `/api/apartments/${apartment.id}/starting-balances`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              soldeDepartElectricite: nextElecDepartStr,
+              soldeDepartAppelsFonds: nextFondsDepartStr,
+            }),
+          }
+        );
+        setShowStartingBalForm(false);
+        anySaved = true;
+      }
+
+      if (initialIndexDirty) {
+        await apiRequest(
+          authCred,
+          `/api/apartments/${apartment.id}/initial-index`,
+          {
+            method: 'POST',
+            body: JSON.stringify({ indexDepart: indexDepartInput }),
+          }
+        );
+        anySaved = true;
+      }
+
+      if (quarterReadingDirty && activeBillingQuarter) {
+        await apiRequest(
+          authCred,
+          `/api/billing/quarters/${activeBillingQuarter.id}/readings`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              apartmentId: apartment.id,
+              nouveauIndex: quarterNewIndex,
+            }),
+          }
+        );
+        anySaved = true;
+      }
+
       await onUpdated();
       onClose();
     } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'Impossible d’enregistrer les soldes de départ.'
-      );
+      if (anySaved) {
+        try {
+          await onUpdated();
+        } catch {
+          // ignore refresh error when reporting primary save error
+        }
+      }
+      setError(err instanceof Error ? err.message : 'Erreur de sauvegarde.');
     } finally {
       setSaving(false);
     }
@@ -341,82 +514,6 @@ export function ApartmentDrawer({
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Encaissement impossible.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveMetadata = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setError(null);
-    setSuccessMsg(null);
-    try {
-      await apiRequest(authCred, `/api/apartments/${apartment.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          bloc,
-          numero,
-          etage,
-          occupantNom,
-          telephone,
-          sousCompteurSerie,
-          coefficient,
-          peutSaisirIndex,
-        }),
-      });
-      await onUpdated();
-      onClose();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Erreur de sauvegarde.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveOccupation = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setError(null);
-    setSuccessMsg(null);
-    try {
-      await apiRequest(
-        authCred,
-        `/api/apartments/${apartment.id}/occupation`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            statutOccupation,
-          }),
-        }
-      );
-      await onUpdated();
-      onClose();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Erreur de mise à jour.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleSaveInitialIndex = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setError(null);
-    setSuccessMsg(null);
-    try {
-      await apiRequest(
-        authCred,
-        `/api/apartments/${apartment.id}/initial-index`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ indexDepart: indexDepartInput }),
-        }
-      );
-      await onUpdated();
-      onClose();
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Erreur.');
     } finally {
       setSaving(false);
     }
@@ -671,10 +768,7 @@ export function ApartmentDrawer({
                     {t('editStartingBalancesBtn')}
                   </button>
                 ) : (
-                  <form
-                    onSubmit={handleSaveStartingBalances}
-                    className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-control space-y-3"
-                  >
+                  <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-control space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-xs font-bold text-[#16324F] dark:text-slate-100">
                         {t('lotStartingBalancesTitle')}
@@ -769,15 +863,7 @@ export function ApartmentDrawer({
                         />
                       </div>
                     </div>
-
-                    <button
-                      type="submit"
-                      disabled={saving}
-                      className="w-full min-h-[40px] px-4 rounded-xl bg-[#16324F] dark:bg-blue-600 text-white text-xs font-semibold hover:bg-[#1E4266] dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
-                    >
-                      {t('saveStartingBalancesBtn')}
-                    </button>
-                  </form>
+                  </div>
                 )}
               </div>
             )}
@@ -982,37 +1068,26 @@ export function ApartmentDrawer({
               </div>
 
               {canEditQuarterReading && (
-                <form
-                  onSubmit={handleSaveQuarterNewIndex}
-                  className="flex items-center gap-2 pt-1"
-                >
+                <div className="pt-1">
+                  <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    {t('newIndex')}
+                  </label>
                   <input
                     type="text"
                     inputMode="decimal"
-                    required
                     value={quarterNewIndex}
                     onChange={(e) => setQuarterNewIndex(e.target.value)}
                     placeholder={t('enterNewIndexPlaceholder')}
-                    className="min-w-0 flex-1 min-h-[42px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
+                    className="w-full min-h-[42px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                   />
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="shrink-0 min-h-[44px] px-3.5 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-bold hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer whitespace-nowrap"
-                  >
-                    {t('saveNewIndexBtn')}
-                  </button>
-                </form>
+                </div>
               )}
             </div>
           )}
 
           {/* Fiche de mise à jour de l'appartement */}
           {canEditFiches && (
-            <form
-              onSubmit={handleSaveMetadata}
-              className="space-y-4 pt-5 border-t border-slate-200/80 dark:border-slate-800"
-            >
+            <div className="space-y-4 pt-5 border-t border-slate-200/80 dark:border-slate-800">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-sm font-bold text-[#16324F] dark:text-slate-100">
                   {t('lotInfoTitle')}
@@ -1186,22 +1261,6 @@ export function ApartmentDrawer({
               )}
 
               {(() => {
-                const cleanNum = numero.trim().toLowerCase();
-                const dupNumeroLot = cleanNum
-                  ? apartmentsList.find(
-                      (a) =>
-                        a.id !== apartment.id &&
-                        a.numero.trim().toLowerCase() === cleanNum
-                    ) || null
-                  : null;
-                const cleanMeter = sousCompteurSerie.trim().toLowerCase();
-                const dupMeterLot = cleanMeter
-                  ? apartmentsList.find(
-                      (a) =>
-                        a.id !== apartment.id &&
-                        a.sousCompteurSerie.trim().toLowerCase() === cleanMeter
-                    ) || null
-                  : null;
                 const partialOwner = Boolean(
                   (occupantNom.trim() && !telephone.trim()) ||
                     (!occupantNom.trim() && telephone.trim())
@@ -1239,25 +1298,15 @@ export function ApartmentDrawer({
                         </span>
                       </div>
                     )}
-                    <button
-                      type="submit"
-                      disabled={saving || Boolean(dupNumeroLot) || Boolean(dupMeterLot)}
-                      className="w-full min-h-[44px] px-4 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-sm font-bold shadow-sm hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap"
-                    >
-                      {t('saveInfoBtn')}
-                    </button>
                   </>
                 );
               })()}
-            </form>
+            </div>
           )}
 
-          {/* Statut Occupé / Vide */}
+          {/* Statut Occupé / Vide + Taux parties communes si Vide */}
           {canManageOcc && (
-            <form
-              onSubmit={handleSaveOccupation}
-              className="space-y-4 pt-5 border-t border-slate-200/80 dark:border-slate-800"
-            >
+            <div className="space-y-3.5 pt-5 border-t border-slate-200/80 dark:border-slate-800">
               <h3 className="text-sm font-bold text-[#16324F] dark:text-slate-100">
                 {t('occSectionTitle')}
               </h3>
@@ -1281,7 +1330,18 @@ export function ApartmentDrawer({
                         <button
                           key={opt.key}
                           type="button"
-                          onClick={() => setStatutOccupation(opt.key)}
+                          onClick={() => {
+                            setStatutOccupation(opt.key);
+                            if (opt.key === 'occupe') {
+                              setPoids(100);
+                            } else if (statutOccupation === 'occupe') {
+                              setPoids(
+                                apartment.statutOccupation === 'non_occupe'
+                                  ? validAptPoids
+                                  : 0
+                              );
+                            }
+                          }}
                           className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                             active
                               ? 'bg-[#16324F] dark:bg-blue-600 text-white shadow-sm'
@@ -1294,16 +1354,43 @@ export function ApartmentDrawer({
                     })}
                   </div>
 
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="w-full min-h-[44px] px-4 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[#16324F] dark:text-slate-100 text-sm font-semibold shadow-control hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
-                  >
-                    {t('validateOccBtn')}
-                  </button>
+                  {statutOccupation === 'non_occupe' && (
+                    <div className="p-3.5 rounded-2xl bg-amber-50/75 dark:bg-amber-950/35 border border-amber-200/80 dark:border-amber-800/60 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-semibold text-amber-950 dark:text-amber-200">
+                          {t('vacantCommonRateLabel')}
+                        </span>
+                        <span className="text-xs font-bold font-mono-tabular text-amber-900 dark:text-amber-300">
+                          {poids}%
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-5 gap-1.5 p-1 bg-white/80 dark:bg-slate-900/80 rounded-xl border border-amber-200/60 dark:border-amber-800/50">
+                        {([0, 25, 50, 75, 100] as const).map((tier) => {
+                          const active = poids === tier;
+                          return (
+                            <button
+                              key={tier}
+                              type="button"
+                              onClick={() => setPoids(tier)}
+                              className={`min-h-[36px] rounded-lg text-xs font-bold font-mono-tabular transition-all cursor-pointer ${
+                                active
+                                  ? 'bg-[#16324F] dark:bg-blue-600 text-white shadow-sm'
+                                  : 'text-slate-700 dark:text-slate-300 hover:bg-amber-100/70 dark:hover:bg-slate-800'
+                              }`}
+                            >
+                              {tier}%
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80">
+                        {t('vacantCommonRateHint')}
+                      </p>
+                    </div>
+                  )}
                 </>
               )}
-            </form>
+            </div>
           )}
 
           {/* Index de départ du marqueur */}
@@ -1331,23 +1418,16 @@ export function ApartmentDrawer({
             )}
 
             {currentUser.role === 'super_admin' && (
-              <form onSubmit={handleSaveInitialIndex} className="flex items-center gap-2 min-w-0">
+              <div>
                 <input
                   type="text"
                   inputMode="decimal"
                   value={indexDepartInput}
                   onChange={(e) => setIndexDepartInput(e.target.value)}
                   placeholder="1425.5"
-                  className="min-w-0 flex-1 min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20 transition-all"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20 transition-all"
                 />
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="shrink-0 min-h-[44px] px-4 rounded-xl bg-[#16324F] dark:bg-blue-600 text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#1E4266] dark:hover:bg-blue-500 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
-                >
-                  {t('save')}
-                </button>
-              </form>
+              </div>
             )}
 
             {canValidateInitial && (
@@ -1461,6 +1541,27 @@ export function ApartmentDrawer({
             </div>
           )}
           </div>
+
+          {canSaveAnySection && (
+            <div className="shrink-0 px-4 sm:px-6 py-3.5 bg-slate-50 dark:bg-slate-800/85 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={saving}
+                className="flex-1 sm:flex-none min-h-[44px] px-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium shadow-control hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+              >
+                {t('cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveAll}
+                disabled={saving || Boolean(dupNumeroLot) || Boolean(dupMeterLot)}
+                className="flex-1 sm:flex-none min-h-[44px] px-6 rounded-xl bg-[#16324F] dark:bg-blue-600 text-white text-sm font-bold shadow-sm hover:bg-[#1E4266] dark:hover:bg-blue-500 disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap"
+              >
+                {saving ? t('saving') : t('save')}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

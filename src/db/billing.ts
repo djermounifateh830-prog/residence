@@ -70,6 +70,16 @@ interface ComputedQuarterData {
 const VALID_NON_OCCUPE_TIERS = [0, 25, 50, 75, 100] as const;
 type NonOccupeTier = (typeof VALID_NON_OCCUPE_TIERS)[number];
 
+function normalizeLotWeight(rawTier: number | null | undefined): NonOccupeTier {
+  if (
+    typeof rawTier === 'number' &&
+    (VALID_NON_OCCUPE_TIERS as readonly number[]).includes(rawTier)
+  ) {
+    return rawTier as NonOccupeTier;
+  }
+  return 0;
+}
+
 function normalizeNonOccupeTier(
   rawTier: number | null | undefined,
   repartitionCommuns?: string | null
@@ -156,8 +166,11 @@ async function computeQuarterLiveOrStored(
   const repartition: 'occupes' | 'tous' =
     tauxCommunsNonOccupe === 100 ? 'tous' : 'occupes';
 
-  const rawPartsHundredths =
-    occupiedLots * 100 + vacantLots * tauxCommunsNonOccupe;
+  const rawPartsHundredths = allApts.reduce((sum, a) => {
+    const lotWeight =
+      a.statutOccupation === 'occupe' ? 100 : normalizeLotWeight(a.poids);
+    return sum + lotWeight;
+  }, 0);
   const fallbackAllEqual = rawPartsHundredths === 0 && totalLots > 0;
   const totalPartsHundredths = fallbackAllEqual
     ? totalLots * 100
@@ -165,7 +178,11 @@ async function computeQuarterLiveOrStored(
 
   const nbLotsPartageCommuns = fallbackAllEqual
     ? totalLots
-    : occupiedLots + (tauxCommunsNonOccupe > 0 ? vacantLots : 0);
+    : allApts.filter((a) => {
+        const lotWeight =
+          a.statutOccupation === 'occupe' ? 100 : normalizeLotWeight(a.poids);
+        return lotWeight > 0;
+      }).length;
 
   let totalSousCompteursMWh = 0;
   let readingsSaisisCount = 0;
@@ -194,7 +211,7 @@ async function computeQuarterLiveOrStored(
       ? 100
       : apt.statutOccupation === 'occupe'
         ? 100
-        : tauxCommunsNonOccupe;
+        : normalizeLotWeight(apt.poids);
     const partageCommuns = partCommunsPoids > 0;
 
     return {
@@ -679,6 +696,14 @@ export async function updateBillingQuarterSettings(
       updatedAt: new Date(),
     })
     .where(eq(billingQuarters.id, quarterId));
+
+  await db
+    .update(apartments)
+    .set({
+      poids: tauxCommunsNonOccupe,
+      updatedAt: new Date(),
+    })
+    .where(eq(apartments.statutOccupation, 'non_occupe'));
 
   await syncQuarterReadingsInDb(quarterId);
   return getBillingOverview(actor, quarterId);

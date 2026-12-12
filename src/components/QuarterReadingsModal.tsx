@@ -468,10 +468,7 @@ export function QuarterReadingsModal({
                   const lotCommonsShare =
                     row.partCommunsPoids === 0
                       ? 0
-                      : row.statutOccupation === 'occupe' ||
-                          row.partCommunsPoids === 100
-                        ? partCommunsNum
-                        : partCommunsNonOccupeNum;
+                      : (partCommunsNum * row.partCommunsPoids) / 100;
                   const liveBill = liveConso * unitPriceNum + lotCommonsShare;
 
                   return (
@@ -488,7 +485,7 @@ export function QuarterReadingsModal({
                             {t('colBloc')} {row.bloc} ·{' '}
                             {row.statutOccupation === 'occupe'
                               ? t('occupied')
-                              : t('empty')}
+                              : `${t('empty')} (${row.partCommunsPoids}%)`}
                           </span>
                           {row.occupantNom && (
                             <span className="text-xs text-slate-600 dark:text-slate-300 truncate">

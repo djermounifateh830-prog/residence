@@ -1000,7 +1000,9 @@ export function ApartmentsTable({
                       {apt.statutOccupation === 'occupe' ? (
                         <span className="text-slate-700 dark:text-slate-300 font-medium">{t('occupied')}</span>
                       ) : (
-                        <span className="text-amber-800 dark:text-amber-400 font-semibold">{t('empty')}</span>
+                        <span className="text-amber-800 dark:text-amber-400 font-semibold font-mono-tabular">
+                          {t('empty')} ({apt.poids ?? 0}%)
+                        </span>
                       )}
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
@@ -1123,7 +1125,9 @@ export function ApartmentsTable({
                           : 'text-amber-800 dark:text-amber-400 font-semibold'
                       }
                     >
-                      {apt.statutOccupation === 'occupe' ? t('occupied') : t('empty')}
+                      {apt.statutOccupation === 'occupe'
+                        ? t('occupied')
+                        : `${t('empty')} (${apt.poids ?? 0}%)`}
                     </span>
                   </p>
 
