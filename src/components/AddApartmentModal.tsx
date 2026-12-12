@@ -1,0 +1,388 @@
+import { useMemo, useState } from 'react';
+import { Building2, Check, X } from 'lucide-react';
+import { Apartment } from '../types';
+import { AuthCredential, apiRequest } from '../lib/api';
+import {
+  BlocRange,
+  detectBlocFromNumero,
+  suggestFloorFromNumero,
+} from '../lib/residence';
+import { useI18n } from '../lib/i18n';
+
+interface AddApartmentModalProps {
+  isOpen: boolean;
+  apartments: Apartment[];
+  blocRanges: BlocRange[];
+  authCred: AuthCredential;
+  onClose: () => void;
+  onSuccess: () => Promise<void>;
+}
+
+export function AddApartmentModal({
+  isOpen,
+  apartments,
+  blocRanges,
+  authCred,
+  onClose,
+  onSuccess,
+}: AddApartmentModalProps) {
+  const { t } = useI18n();
+  const [numero, setNumero] = useState('');
+  const [bloc, setBloc] = useState<'A' | 'B' | 'C'>('A');
+  const [blocAuto, setBlocAuto] = useState(false);
+  const [prefilledExisting, setPrefilledExisting] = useState(false);
+  const [etage, setEtage] = useState('1');
+  const [occupantNom, setOccupantNom] = useState('');
+  const [telephone, setTelephone] = useState('');
+  const [sousCompteurSerie, setSousCompteurSerie] = useState('');
+  const [statutOccupation, setStatutOccupation] = useState<'occupe' | 'non_occupe'>('occupe');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const selectedRange = useMemo(
+    () => blocRanges.find((r) => r.bloc === bloc) ?? null,
+    [blocRanges, bloc]
+  );
+
+  const rangeHint = useMemo(() => {
+    const trimmed = numero.trim();
+    const num = /^\d+$/.test(trimmed) ? Number(trimmed) : null;
+    const detected = trimmed ? detectBlocFromNumero(trimmed, blocRanges) : null;
+
+    if (prefilledExisting) {
+      return {
+        tone: 'ok' as const,
+        text: `Lot existant pré-rempli (Bloc ${bloc})`,
+      };
+    }
+
+    if (blocAuto && selectedRange && selectedRange.count > 0) {
+      return {
+        tone: 'ok' as const,
+        text: `Bloc ${bloc} détecté (plage ${selectedRange.start}–${selectedRange.end})`,
+      };
+    }
+
+    if (num !== null && detected && detected !== bloc) {
+      const other = blocRanges.find((r) => r.bloc === detected);
+      return {
+        tone: 'warn' as const,
+        text: other
+          ? `Le N° ${num} correspond au Bloc ${detected} (${other.start}–${other.end}).`
+          : `Le N° ${num} correspond au Bloc ${detected}.`,
+      };
+    }
+
+    if (
+      num !== null &&
+      selectedRange &&
+      selectedRange.count > 0 &&
+      (num < selectedRange.start || num > selectedRange.end)
+    ) {
+      return {
+        tone: 'warn' as const,
+        text: `Hors plage du Bloc ${bloc} (${selectedRange.start}–${selectedRange.end}).`,
+      };
+    }
+
+    if (selectedRange && selectedRange.count > 0) {
+      return {
+        tone: 'neutral' as const,
+        text: `Plage Bloc ${bloc} : ${selectedRange.start}–${selectedRange.end}`,
+      };
+    }
+
+    return {
+      tone: 'neutral' as const,
+      text: `Aucun lot configuré dans le Bloc ${bloc}`,
+    };
+  }, [numero, bloc, blocAuto, prefilledExisting, blocRanges, selectedRange]);
+
+  if (!isOpen) return null;
+
+  const numeroPlaceholder =
+    selectedRange && selectedRange.count > 0
+      ? `Ex: ${selectedRange.start}`
+      : 'N° du lot';
+
+  const handleNumeroChange = (val: string) => {
+    setNumero(val);
+    const trimmed = val.trim().toLowerCase();
+    const existing = trimmed
+      ? apartments.find((a) => a.numero.trim().toLowerCase() === trimmed)
+      : undefined;
+
+    if (existing) {
+      setBloc(existing.bloc);
+      setEtage(['1', '2', '3', '4', '5', '6'].includes(existing.etage) ? existing.etage : '1');
+      setOccupantNom(existing.occupantNom);
+      setTelephone(existing.telephone);
+      setSousCompteurSerie(existing.sousCompteurSerie);
+      setStatutOccupation(existing.statutOccupation);
+      setBlocAuto(true);
+      setPrefilledExisting(true);
+      return;
+    }
+
+    setPrefilledExisting(false);
+    const detected = detectBlocFromNumero(val, blocRanges);
+    if (detected) {
+      setBloc(detected);
+      setBlocAuto(true);
+      const suggestedFloor = suggestFloorFromNumero(val, blocRanges);
+      if (suggestedFloor) setEtage(suggestedFloor);
+    } else {
+      setBlocAuto(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    try {
+      await apiRequest(authCred, '/api/apartments', {
+        method: 'POST',
+        body: JSON.stringify({
+          numero,
+          bloc,
+          etage,
+          occupantNom,
+          telephone,
+          sousCompteurSerie,
+          statutOccupation,
+        }),
+      });
+      setNumero('');
+      setOccupantNom('');
+      setTelephone('');
+      setSousCompteurSerie('');
+      setBlocAuto(false);
+      setPrefilledExisting(false);
+      await onSuccess();
+      onClose();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erreur.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/50 backdrop-blur-xs overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Saisir ou mettre à jour un appartement"
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="w-full max-w-full sm:max-w-lg max-h-[90dvh] bg-white rounded-t-3xl sm:rounded-2xl shadow-elevated-modal flex flex-col overflow-hidden animate-panel-enter"
+      >
+        {/* En-tête fixe */}
+        <div className="shrink-0 bg-[#16324F] px-4 sm:px-5 pt-2.5 pb-3.5 sm:py-3.5 text-white shadow-sm">
+          <div className="sm:hidden w-10 h-1.5 bg-white/30 rounded-full mx-auto mb-2.5" />
+          <div className="flex items-center justify-between gap-4">
+            <div className="min-w-0">
+              <p className="text-xs text-sky-200/90 font-medium">
+                {t('addLotModalSub')}
+              </p>
+              <h2 className="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-sky-300 shrink-0" />
+                <span>{t('addLotModalTitle')}</span>
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('close')}
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-sky-100/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Corps défilant */}
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-5 py-4 space-y-3.5 bg-white">
+          {error && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs sm:text-sm"
+            >
+              {error}
+            </div>
+          )}
+
+          {/* Zone identification */}
+          <div className="p-3.5 rounded-2xl bg-[#F4F6F9] space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  {t('colApt')}
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={numero}
+                  onChange={(e) => handleNumeroChange(e.target.value)}
+                  placeholder={numeroPlaceholder}
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  {t('colFloor')} (1–6)
+                </label>
+                <select
+                  value={etage}
+                  onChange={(e) => setEtage(e.target.value)}
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15"
+                >
+                  {['1', '2', '3', '4', '5', '6'].map((fl) => (
+                    <option key={fl} value={fl}>
+                      {t('floor')} {fl}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                <span className="text-xs font-semibold text-slate-700">
+                  {t('colBloc')}
+                </span>
+                <span
+                  className={`text-xs font-medium ${
+                    rangeHint.tone === 'ok'
+                      ? 'text-emerald-700'
+                      : rangeHint.tone === 'warn'
+                        ? 'text-amber-700'
+                        : 'text-slate-600'
+                  }`}
+                >
+                  {rangeHint.text}
+                </span>
+              </div>
+              <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/70 rounded-xl">
+                {(['A', 'B', 'C'] as const).map((b) => {
+                  const active = bloc === b;
+                  return (
+                    <button
+                      key={b}
+                      type="button"
+                      onClick={() => {
+                        setBloc(b);
+                        setBlocAuto(false);
+                      }}
+                      className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
+                        active
+                          ? 'bg-[#16324F] text-white shadow-sm'
+                          : 'text-slate-700 hover:text-slate-900 hover:bg-white/60'
+                      }`}
+                    >
+                      {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      <span>{t('colBloc')} {b}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                {t('colOwner')}
+              </label>
+              <input
+                type="text"
+                value={occupantNom}
+                onChange={(e) => setOccupantNom(e.target.value)}
+                placeholder={t('colOwner')}
+                className="w-full min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                {t('colPhone')}
+              </label>
+              <input
+                type="tel"
+                value={telephone}
+                onChange={(e) => setTelephone(e.target.value)}
+                placeholder="05 / 06 / 07..."
+                className="w-full min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                {t('markerSubmeter')}
+              </label>
+              <input
+                type="text"
+                value={sousCompteurSerie}
+                onChange={(e) => setSousCompteurSerie(e.target.value)}
+                placeholder="402918"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15"
+              />
+            </div>
+
+            <div>
+              <span className="block text-xs font-semibold text-slate-700 mb-1">
+                {t('colOcc')}
+              </span>
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                {(
+                  [
+                    { key: 'occupe', label: t('occupied') },
+                    { key: 'non_occupe', label: t('empty') },
+                  ] as const
+                ).map((item) => {
+                  const active = statutOccupation === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setStatutOccupation(item.key)}
+                      className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-white text-[#16324F] shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Pied de page fixe */}
+        <div className="shrink-0 px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3">
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 sm:flex-none min-h-[44px] px-5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-medium shadow-control hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            {t('cancel')}
+          </button>
+          <button
+            type="submit"
+            disabled={saving}
+            className="flex-1 sm:flex-none min-h-[44px] px-6 rounded-xl bg-[#16324F] text-white text-sm font-semibold shadow-sm hover:bg-[#1E4266] disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap"
+          >
+            {saving ? t('saving') : t('save')}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

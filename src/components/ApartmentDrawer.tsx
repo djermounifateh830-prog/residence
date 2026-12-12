@@ -1,0 +1,1346 @@
+import { useEffect, useState } from 'react';
+import {
+  AlertTriangle,
+  Banknote,
+  Building2,
+  Calculator,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  KeyRound,
+  ShieldAlert,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  Apartment,
+  ApartmentQuarterReadingItem,
+  AppUser,
+  BillingOverviewResponse,
+  OccupationStatut,
+  ProfilePermissions,
+} from '../types';
+import { AuthCredential, apiRequest } from '../lib/api';
+import { useI18n } from '../lib/i18n';
+import { getDelegateBlocForRole } from '../lib/permissions';
+import {
+  BlocRange,
+  detectBlocFromNumero,
+  suggestFloorFromNumero,
+} from '../lib/residence';
+
+interface ApartmentDrawerProps {
+  apartment: Apartment | null;
+  apartmentsList?: Apartment[];
+  billingOverview?: BillingOverviewResponse | null;
+  currentUser: AppUser;
+  myPermissions?: ProfilePermissions;
+  authCred: AuthCredential;
+  totalLots: number;
+  blocRanges: BlocRange[];
+  onClose: () => void;
+  onSelectApartment?: (apt: Apartment) => void;
+  onUpdated: () => Promise<void>;
+  onOpenBillingDetails?: (reading: ApartmentQuarterReadingItem | null) => void;
+  onOpenOwnPasswordModal?: () => void;
+}
+
+export function ApartmentDrawer({
+  apartment,
+  apartmentsList = [],
+  billingOverview,
+  currentUser,
+  myPermissions,
+  authCred,
+  totalLots,
+  blocRanges,
+  onClose,
+  onSelectApartment,
+  onUpdated,
+  onOpenBillingDetails,
+  onOpenOwnPasswordModal,
+}: ApartmentDrawerProps) {
+  const { t, isRtl } = useI18n();
+  const [bloc, setBloc] = useState<'A' | 'B' | 'C'>('A');
+  const [numero, setNumero] = useState('');
+  const [etage, setEtage] = useState('1');
+  const [blocAutoDetected, setBlocAutoDetected] = useState(false);
+  const [occupantNom, setOccupantNom] = useState('');
+  const [telephone, setTelephone] = useState('');
+  const [sousCompteurSerie, setSousCompteurSerie] = useState('');
+  const [coefficient, setCoefficient] = useState('1.0000');
+  const [peutSaisirIndex, setPeutSaisirIndex] = useState(false);
+
+  const [statutOccupation, setStatutOccupation] =
+    useState<OccupationStatut>('occupe');
+
+  const [indexDepartInput, setIndexDepartInput] = useState('');
+  const [contestationMotif, setContestationMotif] = useState('');
+  const [showContestForm, setShowContestForm] = useState(false);
+
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [paymentCompte, setPaymentCompte] = useState<'electricite' | 'appels_fonds'>('electricite');
+  const [paymentMontant, setPaymentMontant] = useState('');
+  const [paymentRef, setPaymentRef] = useState('');
+
+  const [showStartingBalForm, setShowStartingBalForm] = useState(false);
+  const [elecDepartSign, setElecDepartSign] = useState<'dette' | 'avance'>('dette');
+  const [elecDepartAmt, setElecDepartAmt] = useState('0');
+  const [fondsDepartSign, setFondsDepartSign] = useState<'dette' | 'avance'>('dette');
+  const [fondsDepartAmt, setFondsDepartAmt] = useState('0');
+
+  const [quarterNewIndex, setQuarterNewIndex] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  const lotQuarterReading: ApartmentQuarterReadingItem | null = apartment
+    ? billingOverview?.readings.find((r) => r.apartmentId === apartment.id) ??
+      (billingOverview?.ownReading?.apartmentId === apartment.id
+        ? billingOverview.ownReading
+        : null)
+    : null;
+
+  useEffect(() => {
+    if (!apartment) return;
+    setBloc(apartment.bloc);
+    setNumero(apartment.numero);
+    setBlocAutoDetected(false);
+    setEtage(['1', '2', '3', '4', '5', '6'].includes(apartment.etage) ? apartment.etage : '1');
+    setOccupantNom(apartment.occupantNom);
+    setTelephone(apartment.telephone);
+    setSousCompteurSerie(apartment.sousCompteurSerie);
+    setCoefficient(apartment.coefficient);
+    setPeutSaisirIndex(apartment.peutSaisirIndex);
+    setStatutOccupation(apartment.statutOccupation);
+    setIndexDepartInput(apartment.indexDepart || '');
+    setQuarterNewIndex(lotQuarterReading?.nouveauIndex ?? '');
+    setContestationMotif('');
+    setShowContestForm(false);
+    setShowPaymentForm(false);
+    setPaymentCompte('electricite');
+    setPaymentMontant('');
+    setPaymentRef('');
+    setShowStartingBalForm(false);
+    const eDep = Number(apartment.soldeDepartElectricite ?? '0');
+    setElecDepartSign(eDep > 0 ? 'avance' : 'dette');
+    setElecDepartAmt(
+      eDep === 0 ? '0' : Math.abs(eDep).toFixed(2).replace(/\.00$/, '')
+    );
+    const fDep = Number(apartment.soldeDepartAppelsFonds ?? '0');
+    setFondsDepartSign(fDep > 0 ? 'avance' : 'dette');
+    setFondsDepartAmt(
+      fDep === 0 ? '0' : Math.abs(fDep).toFixed(2).replace(/\.00$/, '')
+    );
+    setConfirmDelete(false);
+    setError(null);
+    setSuccessMsg(null);
+  }, [apartment, lotQuarterReading?.nouveauIndex]);
+
+  const handleNumeroChange = (nextVal: string) => {
+    setNumero(nextVal);
+    const detected = detectBlocFromNumero(nextVal, blocRanges);
+    if (detected) {
+      setBloc(detected);
+      setBlocAutoDetected(true);
+      const suggestedFloor = suggestFloorFromNumero(nextVal, blocRanges);
+      if (suggestedFloor) setEtage(suggestedFloor);
+    } else {
+      setBlocAutoDetected(false);
+    }
+  };
+
+  if (!apartment) return null;
+
+  const delegateBloc = getDelegateBlocForRole(currentUser.role);
+  const inDelegateScope = !delegateBloc || delegateBloc === apartment.bloc;
+
+  const canEditFiches =
+    inDelegateScope &&
+    (myPermissions
+      ? myPermissions.canEditApartments
+      : currentUser.role === 'super_admin' || currentUser.role === 'admin');
+  const canManageOcc =
+    inDelegateScope &&
+    (myPermissions
+      ? myPermissions.canManageOccupation
+      : currentUser.role === 'super_admin' ||
+        currentUser.role === 'admin' ||
+        currentUser.role === 'controleur');
+  const canValIdx =
+    inDelegateScope &&
+    (myPermissions
+      ? myPermissions.canValidateIndex
+      : currentUser.role === 'super_admin' ||
+        currentUser.role === 'admin' ||
+        currentUser.role === 'controleur');
+
+  const canCollectPayments = myPermissions
+    ? myPermissions.canCollectPayments
+    : currentUser.role === 'super_admin' || currentUser.role === 'tresorier';
+  const canCollectOnThisApt =
+    canCollectPayments &&
+    (currentUser.role === 'super_admin' || currentUser.apartmentId !== apartment.id);
+
+  const canEditStatus = canManageOcc && currentUser.apartmentId !== apartment.id;
+  const canValidateInitial =
+    canValIdx &&
+    (apartment.departStatut === 'attente_admin2' ||
+      apartment.departStatut === 'conteste') &&
+    apartment.departSaisiParUid !== currentUser.uid &&
+    (currentUser.apartmentId !== apartment.id ||
+      currentUser.role === 'controleur');
+  const isLinkedOccupant = currentUser.apartmentId === apartment.id;
+
+  const canEditStartingBal =
+    (currentUser.role === 'super_admin' ||
+      Boolean(myPermissions?.canManageExpenses) ||
+      Boolean(myPermissions?.canCollectPayments)) &&
+    (currentUser.role === 'super_admin' || currentUser.apartmentId !== apartment.id);
+
+  const activeBillingQuarter = billingOverview?.activeQuarter ?? null;
+  const canEditQuarterReading =
+    Boolean(activeBillingQuarter && activeBillingQuarter.statut === 'ouvert') &&
+    (currentUser.role === 'super_admin' ||
+      (inDelegateScope &&
+        (Boolean(myPermissions?.canEditApartments) ||
+          Boolean(myPermissions?.canValidateIndex))) ||
+      (isLinkedOccupant && apartment.peutSaisirIndex));
+
+  const handleSaveQuarterNewIndex = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeBillingQuarter) return;
+    setSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await apiRequest(
+        authCred,
+        `/api/billing/quarters/${activeBillingQuarter.id}/readings`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            apartmentId: apartment.id,
+            nouveauIndex: quarterNewIndex,
+          }),
+        }
+      );
+      await onUpdated();
+      setSuccessMsg(`${t('saveNewIndexBtn')} ✓`);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Enregistrement impossible.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveStartingBalances = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+
+    const buildSigned = (sign: 'dette' | 'avance', raw: string) => {
+      const cleaned = raw.trim().replace(',', '.').replace(/^[+-]/, '') || '0';
+      if (Number(cleaned) === 0) return '0';
+      return sign === 'dette' ? `-${cleaned}` : cleaned;
+    };
+
+    try {
+      await apiRequest(authCred, `/api/apartments/${apartment.id}/starting-balances`, {
+        method: 'POST',
+        body: JSON.stringify({
+          soldeDepartElectricite: buildSigned(elecDepartSign, elecDepartAmt),
+          soldeDepartAppelsFonds: buildSigned(fondsDepartSign, fondsDepartAmt),
+        }),
+      });
+      setShowStartingBalForm(false);
+      await onUpdated();
+      setSuccessMsg('Soldes de départ du lot enregistrés et solde actuel ajusté.');
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Impossible d’enregistrer les soldes de départ.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRecordPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await apiRequest(authCred, `/api/apartments/${apartment.id}/payment`, {
+        method: 'POST',
+        body: JSON.stringify({
+          compte: paymentCompte,
+          montant: paymentMontant,
+          referenceRecu: paymentRef,
+        }),
+      });
+      setPaymentMontant('');
+      setPaymentRef('');
+      setShowPaymentForm(false);
+      await onUpdated();
+      setSuccessMsg('Encaissement enregistré et journalisé.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Encaissement impossible.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveMetadata = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await apiRequest(authCred, `/api/apartments/${apartment.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          bloc,
+          numero,
+          etage,
+          occupantNom,
+          telephone,
+          sousCompteurSerie,
+          coefficient,
+          peutSaisirIndex,
+        }),
+      });
+      await onUpdated();
+      setSuccessMsg('Fiche de l’appartement enregistrée.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erreur de sauvegarde.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveOccupation = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await apiRequest(
+        authCred,
+        `/api/apartments/${apartment.id}/occupation`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            statutOccupation,
+          }),
+        }
+      );
+      await onUpdated();
+      setSuccessMsg('Statut (Occupé / Vide) mis à jour.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erreur de mise à jour.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveInitialIndex = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await apiRequest(
+        authCred,
+        `/api/apartments/${apartment.id}/initial-index`,
+        {
+          method: 'POST',
+          body: JSON.stringify({ indexDepart: indexDepartInput }),
+        }
+      );
+      await onUpdated();
+      setSuccessMsg(
+        'Index de départ enregistré. En attente de validation par un second administrateur.'
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Erreur.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleValidateInitialIndex = async () => {
+    setSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await apiRequest(
+        authCred,
+        `/api/apartments/${apartment.id}/validate-initial-index`,
+        { method: 'POST' }
+      );
+      await onUpdated();
+      setSuccessMsg(
+        "Index de départ validé en 2e contrôle. L'occupant peut maintenant le confirmer."
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Validation impossible.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleOccupantDecision = async (decision: 'confirme' | 'conteste') => {
+    setSaving(true);
+    setError(null);
+    setSuccessMsg(null);
+    try {
+      await apiRequest(
+        authCred,
+        `/api/apartments/${apartment.id}/respond-initial-index`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            decision,
+            motif: contestationMotif,
+          }),
+        }
+      );
+      await onUpdated();
+      setShowContestForm(false);
+      setSuccessMsg(
+        decision === 'confirme'
+          ? 'Votre index de départ est confirmé.'
+          : 'Contestation enregistrée. Vérification demandée.'
+      );
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Action impossible.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteLot = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await apiRequest(authCred, `/api/apartments/${apartment.id}`, {
+        method: 'DELETE',
+      });
+      await onUpdated();
+      onClose();
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Suppression impossible.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const departStatusLabels: Record<Apartment['departStatut'], string> = {
+    a_saisir: t('departStatusToEnter'),
+    attente_admin2: t('departStatusWait2nd'),
+    attente_occupant: t('departStatusWaitOcc'),
+    confirme: t('departStatusConfirmed'),
+    conteste: t('departStatusDisputed'),
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-slate-900/50 backdrop-blur-xs overflow-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${t('aptDetailsAria')} ${apartment.numero}`}
+    >
+      <div className="w-full max-w-full sm:max-w-lg bg-white h-[90dvh] sm:h-full rounded-t-3xl sm:rounded-none flex flex-col overflow-hidden shadow-elevated-drawer animate-drawer-enter">
+        {/* En-tête de la fiche */}
+        <div className="bg-[#16324F] px-4 sm:px-6 pt-2.5 pb-4 sm:py-5 text-white shadow-md shrink-0">
+          <div className="sm:hidden w-10 h-1.5 bg-white/30 rounded-full mx-auto mb-2.5" />
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs text-sky-200/90 font-medium truncate">
+                {t('lotLabel')} {apartment.lotOrder}/{totalLots} · {t('colBloc')}{' '}
+                {apartment.bloc} · {t('floor')} {apartment.etage || '—'}
+                {apartment.occupantNom ? ` · ${apartment.occupantNom}` : ''}
+              </p>
+              <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white mt-0.5 flex items-center gap-2">
+                <Building2 className="w-5 h-5 text-sky-300 shrink-0" />
+                <span className="font-mono-tabular truncate">
+                  {t('apptPrefix')} N° {apartment.numero}
+                </span>
+              </h2>
+            </div>
+            <div className="flex items-center gap-1 shrink-0">
+              {onSelectApartment && apartmentsList.length > 1 && (() => {
+                const idx = apartmentsList.findIndex((a) => a.id === apartment.id);
+                const prevApt = idx > 0 ? apartmentsList[idx - 1] : null;
+                const nextApt =
+                  idx >= 0 && idx + 1 < apartmentsList.length
+                    ? apartmentsList[idx + 1]
+                    : null;
+                return (
+                  <>
+                    <button
+                      type="button"
+                      disabled={!prevApt}
+                      onClick={() => prevApt && onSelectApartment(prevApt)}
+                      aria-label={t('prevLotAria')}
+                      className="min-h-[40px] min-w-[36px] flex items-center justify-center rounded-xl text-sky-100/80 hover:text-white hover:bg-white/10 disabled:opacity-30 transition-colors cursor-pointer"
+                    >
+                      {isRtl ? (
+                        <ChevronRight className="w-5 h-5" />
+                      ) : (
+                        <ChevronLeft className="w-5 h-5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!nextApt}
+                      onClick={() => nextApt && onSelectApartment(nextApt)}
+                      aria-label={t('nextLotAria')}
+                      className="min-h-[40px] min-w-[36px] flex items-center justify-center rounded-xl text-sky-100/80 hover:text-white hover:bg-white/10 disabled:opacity-30 transition-colors cursor-pointer"
+                    >
+                      {isRtl ? (
+                        <ChevronLeft className="w-5 h-5" />
+                      ) : (
+                        <ChevronRight className="w-5 h-5" />
+                      )}
+                    </button>
+                  </>
+                );
+              })()}
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label={t('close')}
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl text-sky-100/80 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-6 py-4 sm:py-6 space-y-5 bg-white">
+          {error && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm shadow-control"
+            >
+              {error}
+            </div>
+          )}
+          {successMsg && (
+            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm shadow-control">
+              {successMsg}
+            </div>
+          )}
+
+          {/* Synthèse financière et état liste */}
+          <div className="p-4 rounded-2xl bg-slate-50 shadow-control space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-xs font-semibold text-slate-600">
+                {t('situationList')}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 text-sm font-semibold ${
+                  apartment.couleurListe === 'vert'
+                    ? 'text-emerald-700'
+                    : 'text-red-700'
+                }`}
+              >
+                {apartment.couleurListe === 'vert' ? (
+                  <CheckCircle2 className="w-4 h-4 shrink-0" />
+                ) : (
+                  <AlertTriangle className="w-4 h-4 shrink-0" />
+                )}
+                {apartment.couleurListe === 'vert'
+                  ? t('upToDateGreen')
+                  : t('lateRed')}
+              </span>
+            </div>
+
+            {apartment.soldeElectricite !== null ? (
+              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-200/80">
+                <div className="min-w-0">
+                  <p className="text-xs text-slate-500">{t('elecBalance')}</p>
+                  <p
+                    className={`text-base sm:text-lg font-bold font-mono-tabular mt-0.5 ${
+                      Number(apartment.soldeElectricite) < 0
+                        ? 'text-rose-700'
+                        : 'text-[#16324F]'
+                    }`}
+                  >
+                    {apartment.soldeElectricite} {t('currencyDa')}
+                  </p>
+                  <p className="text-[11px] text-slate-500 font-mono-tabular">
+                    {t('startingShort')} : {apartment.soldeDepartElectricite ?? '0.00'} {t('currencyDa')}
+                  </p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-xs text-slate-500">{t('fundsBalance')}</p>
+                  <p
+                    className={`text-base sm:text-lg font-bold font-mono-tabular mt-0.5 ${
+                      Number(apartment.soldeAppelsFonds) < 0
+                        ? 'text-rose-700'
+                        : 'text-[#16324F]'
+                    }`}
+                  >
+                    {apartment.soldeAppelsFonds} {t('currencyDa')}
+                  </p>
+                  <p className="text-[11px] text-slate-500 font-mono-tabular">
+                    {t('startingShort')} : {apartment.soldeDepartAppelsFonds ?? '0.00'} {t('currencyDa')}
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500 pt-2.5 border-t border-slate-200/80">
+                {t('privateNotice')}
+              </p>
+            )}
+
+            {canEditStartingBal && (
+              <div className="pt-2 border-t border-slate-200/80">
+                {!showStartingBalForm ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowStartingBalForm(true)}
+                    className="w-full min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-[#16324F] hover:bg-slate-100 transition-colors cursor-pointer"
+                  >
+                    {t('editStartingBalancesBtn')}
+                  </button>
+                ) : (
+                  <form
+                    onSubmit={handleSaveStartingBalances}
+                    className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-control space-y-3"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-[#16324F]">
+                        {t('lotStartingBalancesTitle')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowStartingBalForm(false)}
+                        className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                      >
+                        {t('close')}
+                      </button>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="text-[11px] font-semibold text-slate-700">
+                            {t('startElecDa')}
+                          </span>
+                          <div className="inline-flex p-0.5 bg-slate-100 rounded-lg">
+                            <button
+                              type="button"
+                              onClick={() => setElecDepartSign('dette')}
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                                elecDepartSign === 'dette'
+                                  ? 'bg-rose-700 text-white'
+                                  : 'text-slate-600'
+                              }`}
+                            >
+                              {t('debtMinus')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setElecDepartSign('avance')}
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                                elecDepartSign === 'avance'
+                                  ? 'bg-emerald-700 text-white'
+                                  : 'text-slate-600'
+                              }`}
+                            >
+                              {t('advancePlus')}
+                            </button>
+                          </div>
+                        </div>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={elecDepartAmt}
+                          onChange={(e) => setElecDepartAmt(e.target.value)}
+                          placeholder="0"
+                          className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 text-sm font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                        />
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="text-[11px] font-semibold text-slate-700">
+                            {t('startFundsDa')}
+                          </span>
+                          <div className="inline-flex p-0.5 bg-slate-100 rounded-lg">
+                            <button
+                              type="button"
+                              onClick={() => setFondsDepartSign('dette')}
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                                fondsDepartSign === 'dette'
+                                  ? 'bg-rose-700 text-white'
+                                  : 'text-slate-600'
+                              }`}
+                            >
+                              {t('debtMinus')}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setFondsDepartSign('avance')}
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                                fondsDepartSign === 'avance'
+                                  ? 'bg-emerald-700 text-white'
+                                  : 'text-slate-600'
+                              }`}
+                            >
+                              {t('advancePlus')}
+                            </button>
+                          </div>
+                        </div>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={fondsDepartAmt}
+                          onChange={(e) => setFondsDepartAmt(e.target.value)}
+                          placeholder="0"
+                          className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 text-sm font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="w-full min-h-[40px] px-4 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] disabled:opacity-50 cursor-pointer"
+                    >
+                      {t('saveStartingBalancesBtn')}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+
+            {canCollectPayments && (
+              <div className="pt-3 border-t border-slate-200/80">
+                {!canCollectOnThisApt ? (
+                  <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                    <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{t('antiFraudCash')}</span>
+                  </div>
+                ) : !showPaymentForm ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowPaymentForm(true)}
+                    className="w-full min-h-[42px] px-4 rounded-xl bg-[#16324F] text-white text-xs font-semibold shadow-sm hover:bg-[#1E4266] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Banknote className="w-4 h-4" />
+                    <span>{t('recordCashPaymentBtn')}</span>
+                  </button>
+                ) : (
+                  <form
+                    onSubmit={handleRecordPayment}
+                    className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-control space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-bold text-[#16324F]">
+                        {t('newCashPaymentTitle')}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShowPaymentForm(false)}
+                        className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                      >
+                        {t('close')}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                      {(
+                        [
+                          { key: 'electricite', label: t('electricity') },
+                          { key: 'appels_fonds', label: t('fundsCall') },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => setPaymentCompte(opt.key)}
+                          className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                            paymentCompte === opt.key
+                              ? 'bg-[#16324F] text-white shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2.5">
+                      <div>
+                        <div className="flex items-center justify-between gap-1 mb-1">
+                          <label className="text-[11px] font-semibold text-slate-700">
+                            {t('amountDa')}
+                          </label>
+                          {(() => {
+                            const rawBal =
+                              paymentCompte === 'electricite'
+                                ? apartment.soldeElectricite
+                                : apartment.soldeAppelsFonds;
+                            const numBal = rawBal !== null ? Number(rawBal) : 0;
+                            if (Number.isFinite(numBal) && numBal < 0) {
+                              const due = Math.abs(numBal).toFixed(2).replace(/\.00$/, '');
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => setPaymentMontant(due)}
+                                  className="text-[11px] font-semibold text-[#16324F] hover:underline cursor-pointer"
+                                >
+                                  {t('settleDue')} ({due})
+                                </button>
+                              );
+                            }
+                            return null;
+                          })()}
+                        </div>
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          required
+                          value={paymentMontant}
+                          onChange={(e) => setPaymentMontant(e.target.value)}
+                          placeholder="5000"
+                          className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 text-sm font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          {t('receiptOpt')}
+                        </label>
+                        <input
+                          type="text"
+                          value={paymentRef}
+                          onChange={(e) => setPaymentRef(e.target.value)}
+                          placeholder="REC-104"
+                          className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 text-sm font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={saving}
+                      className="w-full min-h-[42px] px-4 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer"
+                    >
+                      {t('confirmCashPaymentBtn')}
+                    </button>
+                  </form>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* Relevé & Facture trimestrielle du lot + bouton Détails */}
+          {activeBillingQuarter && lotQuarterReading && (
+            <div className="p-4 rounded-2xl bg-sky-50/60 border border-sky-200/80 shadow-control space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-bold text-[#16324F]">
+                    {t('quarterLotCardTitle')} · {t('quarterPrefix')}
+                    {activeBillingQuarter.trimestre} {activeBillingQuarter.annee}
+                  </h3>
+                  <p className="text-[11px] text-slate-600 font-mono-tabular mt-0.5">
+                    {t('unitPriceShort')} : {activeBillingQuarter.prixUnitaireDa}{' '}
+                    {t('currencyDa')}/kWh
+                  </p>
+                </div>
+
+                {onOpenBillingDetails && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenBillingDetails(lotQuarterReading)}
+                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] cursor-pointer shrink-0"
+                  >
+                    <Calculator className="w-3.5 h-3.5" />
+                    <span>{t('detailsBtn')}</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 text-xs bg-white p-3 rounded-xl border border-slate-200/70">
+                <div>
+                  <span className="text-[11px] text-slate-500 block">
+                    {t('prevIndexAutoLabel')}
+                  </span>
+                  <span className="font-mono-tabular font-bold text-[#16324F]">
+                    {lotQuarterReading.ancienIndex} kWh
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-500 block">
+                    {t('newIndex')}
+                  </span>
+                  <span className="font-mono-tabular font-bold text-[#16324F]">
+                    {lotQuarterReading.nouveauIndex
+                      ? `${lotQuarterReading.nouveauIndex} kWh`
+                      : t('notEntered')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-500 block">
+                    {t('personalConsoLabel')}
+                  </span>
+                  <span className="font-mono-tabular font-semibold text-emerald-700">
+                    {lotQuarterReading.consoKwh} kWh ({lotQuarterReading.montantConso}{' '}
+                    {t('currencyDa')})
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-500 block">
+                    {t('commonsShareLotLabel')}
+                  </span>
+                  <span className="font-mono-tabular font-semibold text-slate-700">
+                    {lotQuarterReading.partageCommuns
+                      ? `${lotQuarterReading.montantCommuns} ${t('currencyDa')}${
+                          lotQuarterReading.statutOccupation === 'non_occupe' &&
+                          lotQuarterReading.partCommunsPoids < 100
+                            ? ` (${lotQuarterReading.partCommunsPoids}%)`
+                            : ''
+                        }`
+                      : t('exemptVacantZeroPct')}
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between text-sm font-bold text-[#16324F] px-1">
+                <span>{t('quarterBillTotalLabel')}</span>
+                <span className="font-mono-tabular">
+                  {lotQuarterReading.montantTotal} {t('currencyDa')}
+                </span>
+              </div>
+
+              {canEditQuarterReading && (
+                <form
+                  onSubmit={handleSaveQuarterNewIndex}
+                  className="flex items-center gap-2 pt-1"
+                >
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    required
+                    value={quarterNewIndex}
+                    onChange={(e) => setQuarterNewIndex(e.target.value)}
+                    placeholder={t('enterNewIndexPlaceholder')}
+                    className="min-w-0 flex-1 min-h-[42px] px-3 rounded-xl bg-white border border-slate-200 text-sm font-bold font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                  />
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="shrink-0 min-h-[42px] px-3.5 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  >
+                    {t('saveNewIndexBtn')}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
+
+          {/* Fiche de mise à jour de l'appartement */}
+          {canEditFiches && (
+            <form
+              onSubmit={handleSaveMetadata}
+              className="space-y-4 pt-5 border-t border-slate-200/80"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-bold text-[#16324F]">
+                  {t('lotInfoTitle')}
+                </h3>
+                {blocAutoDetected && (
+                  <span className="text-xs font-medium text-emerald-700">
+                    {t('colBloc')} {bloc} {t('autoDetectedBloc')}
+                  </span>
+                )}
+              </div>
+
+              <div className="p-4 rounded-2xl bg-slate-50/90 space-y-3.5">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      {t('colApt')}
+                    </label>
+                    <input
+                      type="text"
+                      value={numero}
+                      onChange={(e) => handleNumeroChange(e.target.value)}
+                      required
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      {t('floor1to6')}
+                    </label>
+                    <select
+                      value={etage}
+                      onChange={(e) => setEtage(e.target.value)}
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                    >
+                      {['1', '2', '3', '4', '5', '6'].map((fl) => (
+                        <option key={fl} value={fl}>
+                          {t('floor')} {fl}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                    <span className="text-xs font-semibold text-slate-700">
+                      {t('colBloc')}
+                    </span>
+                    {(() => {
+                      const activeRange = blocRanges.find((r) => r.bloc === bloc);
+                      const detected = detectBlocFromNumero(numero, blocRanges);
+                      if (detected && detected !== bloc) {
+                        const other = blocRanges.find((r) => r.bloc === detected);
+                        return (
+                          <span className="text-xs font-medium text-amber-700">
+                            {other
+                              ? `N° ${numero.trim()} → ${t('colBloc')} ${detected} (${other.start}–${other.end})`
+                              : `N° ${numero.trim()} → ${t('colBloc')} ${detected}`}
+                          </span>
+                        );
+                      }
+                      if (activeRange && activeRange.count > 0) {
+                        return (
+                          <span className="text-xs text-slate-600">
+                            {t('rangeLabel')} {t('colBloc')} {bloc} : N° {activeRange.start} {t('toWord')} {activeRange.end}
+                          </span>
+                        );
+                      }
+                      return null;
+                    })()}
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/70 rounded-xl">
+                    {(['A', 'B', 'C'] as const).map((b) => {
+                      const active = bloc === b;
+                      return (
+                        <button
+                          key={b}
+                          type="button"
+                          onClick={() => {
+                            setBloc(b);
+                            setBlocAutoDetected(false);
+                          }}
+                          className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
+                            active
+                              ? 'bg-[#16324F] text-white shadow-sm'
+                              : 'text-slate-700 hover:text-slate-900 hover:bg-white/60'
+                          }`}
+                        >
+                          {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                          <span>{t('colBloc')} {b}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    {t('colOwner')}
+                  </label>
+                  <input
+                    type="text"
+                    value={occupantNom}
+                    onChange={(e) => setOccupantNom(e.target.value)}
+                    placeholder={t('ownerNamePlaceholder')}
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    {t('colPhone')}
+                  </label>
+                  <input
+                    type="tel"
+                    value={telephone}
+                    onChange={(e) => setTelephone(e.target.value)}
+                    placeholder="05 / 06 / 07..."
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    {t('markerSubmeter')}
+                  </label>
+                  <input
+                    type="text"
+                    value={sousCompteurSerie}
+                    onChange={(e) => setSousCompteurSerie(e.target.value)}
+                    placeholder="402918"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    {t('coefficient')}
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    value={coefficient}
+                    onChange={(e) => setCoefficient(e.target.value)}
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                  />
+                </div>
+              </div>
+
+              {currentUser.role === 'super_admin' && (
+                <label className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 cursor-pointer hover:bg-slate-100/80 transition-colors">
+                  <input
+                    type="checkbox"
+                    checked={peutSaisirIndex}
+                    onChange={(e) => setPeutSaisirIndex(e.target.checked)}
+                    className="w-5 h-5 rounded border-slate-300 accent-[#16324F]"
+                  />
+                  <span className="text-sm text-slate-700">
+                    {t('allowResidentIndex')}
+                  </span>
+                </label>
+              )}
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="w-full min-h-[44px] px-4 rounded-xl bg-[#16324F] text-white text-sm font-semibold shadow-md shadow-[#16324F]/20 hover:bg-[#1E4266] disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap"
+              >
+                {t('saveInfoBtn')}
+              </button>
+            </form>
+          )}
+
+          {/* Statut Occupé / Vide */}
+          {canManageOcc && (
+            <form
+              onSubmit={handleSaveOccupation}
+              className="space-y-4 pt-5 border-t border-slate-200/80"
+            >
+              <h3 className="text-sm font-bold text-[#16324F]">
+                {t('occSectionTitle')}
+              </h3>
+
+              {!canEditStatus ? (
+                <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs shadow-control">
+                  <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{t('antiFraudOcc')}</span>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                    {(
+                      [
+                        { key: 'occupe', label: t('occupied') },
+                        { key: 'non_occupe', label: t('empty') },
+                      ] as const
+                    ).map((opt) => {
+                      const active = statutOccupation === opt.key;
+                      return (
+                        <button
+                          key={opt.key}
+                          type="button"
+                          onClick={() => setStatutOccupation(opt.key)}
+                          className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                            active
+                              ? 'bg-[#16324F] text-white shadow-sm'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="w-full min-h-[44px] px-4 rounded-xl bg-white border border-slate-300 text-[#16324F] text-sm font-semibold shadow-control hover:bg-slate-50 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    {t('validateOccBtn')}
+                  </button>
+                </>
+              )}
+            </form>
+          )}
+
+          {/* Index de départ du marqueur */}
+          <div className="space-y-3.5 pt-5 border-t border-slate-200/80">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-[#16324F]">
+                {t('markerStartIndexTitle')}
+              </h3>
+              <span className="text-xs text-slate-600">
+                {departStatusLabels[apartment.departStatut]}
+              </span>
+            </div>
+
+            <div className="flex items-baseline justify-between p-3.5 rounded-xl bg-slate-50 text-sm">
+              <span className="text-slate-600">{t('savedValue')}</span>
+              <span className="font-mono-tabular font-bold text-[#16324F]">
+                {apartment.indexDepart ? `${apartment.indexDepart} kWh` : t('notEntered')}
+              </span>
+            </div>
+
+            {apartment.departContestationMotif && (
+              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                {t('contestReason')} {apartment.departContestationMotif}
+              </div>
+            )}
+
+            {currentUser.role === 'super_admin' && (
+              <form onSubmit={handleSaveInitialIndex} className="flex items-center gap-2 min-w-0">
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  value={indexDepartInput}
+                  onChange={(e) => setIndexDepartInput(e.target.value)}
+                  placeholder="1425.5"
+                  className="min-w-0 flex-1 min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-sm font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                />
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="shrink-0 min-h-[44px] px-4 rounded-xl bg-[#16324F] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#1E4266] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  {t('save')}
+                </button>
+              </form>
+            )}
+
+            {canValidateInitial && (
+              <button
+                type="button"
+                onClick={handleValidateInitialIndex}
+                disabled={saving}
+                className="w-full min-h-[44px] px-4 rounded-xl bg-emerald-700 text-white text-sm font-semibold shadow-md shadow-emerald-900/15 hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                {t('validate2ndCheck')}
+              </button>
+            )}
+
+            {isLinkedOccupant &&
+              apartment.departStatut === 'attente_occupant' && (
+                <div className="space-y-3 pt-2">
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleOccupantDecision('confirme')}
+                      disabled={saving}
+                      className="flex-1 min-h-[44px] px-4 rounded-xl bg-emerald-700 text-white text-sm font-semibold shadow-sm hover:bg-emerald-800 cursor-pointer"
+                    >
+                      {t('confirmMyIndex')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowContestForm((prev) => !prev)}
+                      className="min-h-[44px] px-4 rounded-xl border border-red-300 text-red-700 text-sm font-semibold hover:bg-red-50 cursor-pointer"
+                    >
+                      {t('contest')}
+                    </button>
+                  </div>
+
+                  {showContestForm && (
+                    <div className="space-y-2">
+                      <textarea
+                        rows={2}
+                        value={contestationMotif}
+                        onChange={(e) => setContestationMotif(e.target.value)}
+                        placeholder={t('contestPlaceholder')}
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleOccupantDecision('conteste')}
+                        disabled={saving}
+                        className="w-full min-h-[44px] px-4 rounded-xl bg-red-700 text-white text-sm font-semibold shadow-sm hover:bg-red-800 cursor-pointer"
+                      >
+                        {t('sendContest')}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+          </div>
+
+          {isLinkedOccupant &&
+            currentUser.role === 'occupant' &&
+            onOpenOwnPasswordModal && (
+              <div className="pt-4 border-t border-slate-200/80 flex items-center justify-between gap-3">
+                <span className="text-xs text-slate-500">
+                  {t('aptAccountSecurity')}
+                </span>
+                <button
+                  type="button"
+                  onClick={onOpenOwnPasswordModal}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16324F] hover:underline cursor-pointer"
+                >
+                  <KeyRound className="w-3.5 h-3.5" />
+                  <span>{t('changeMyPwd')}</span>
+                </button>
+              </div>
+            )}
+
+          {currentUser.role === 'super_admin' && totalLots > 1 && (
+            <div className="pt-4 border-t border-slate-200/80 space-y-2">
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="inline-flex items-center gap-2 text-xs font-medium text-rose-700 hover:underline cursor-pointer"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{t('removeLotBtn')}</span>
+                </button>
+              ) : (
+                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-2 shadow-control">
+                  <p className="text-xs text-rose-900">
+                    {t('confirmDeleteLot')} {apartment.numero} ?
+                  </p>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDelete(false)}
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs cursor-pointer"
+                    >
+                      {t('cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleDeleteLot}
+                      disabled={saving}
+                      className="px-3 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      {t('deleteLotBtn')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
