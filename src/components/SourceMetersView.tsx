@@ -919,17 +919,17 @@ export function SourceMetersView({
         </div>
       )}
 
-      {/* Bottom Sheet / Drawer : Relevé trimestriel complet */}
+      {/* Bottom Sheet / Modal centré : Relevé trimestriel complet */}
       {drawerOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs overflow-hidden"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs overflow-hidden"
           role="dialog"
           aria-modal="true"
           aria-label={t('quarterFollowupSub')}
         >
           <form
             onSubmit={handleSaveReading}
-            className="w-full max-w-full sm:max-w-lg bg-white dark:bg-slate-900 dark:border-s dark:border-slate-800 h-[90dvh] sm:h-full rounded-t-3xl sm:rounded-none flex flex-col overflow-hidden shadow-elevated-drawer animate-drawer-enter"
+            className="w-full max-w-full sm:max-w-lg bg-white dark:bg-slate-900 dark:border dark:border-slate-800 h-[90dvh] sm:h-auto sm:max-h-[90dvh] rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden shadow-elevated-modal animate-panel-enter"
           >
             <div className="bg-[#0F2942] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 sm:px-5 pt-2.5 pb-4 sm:py-4 text-white shrink-0">
               <div className="sm:hidden w-10 h-1.5 bg-white/30 rounded-full mx-auto mb-2.5" />

@@ -157,6 +157,7 @@ export function ApartmentDrawer({
     if (target?.closest('button, a, input, select, textarea')) return;
     const panel = panelRef.current;
     if (!panel) return;
+    e.preventDefault();
 
     const startClientX = e.clientX;
     const startClientY = e.clientY;
@@ -507,13 +508,14 @@ export function ApartmentDrawer({
     >
       <div
         ref={panelRef}
-        className="w-full max-w-full sm:max-w-xl bg-white dark:bg-slate-900 dark:border dark:border-slate-800 h-[90dvh] sm:h-auto sm:max-h-[90dvh] rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden shadow-elevated-modal animate-panel-enter"
+        className="w-full max-w-full sm:max-w-xl"
       >
-        {/* En-tête de la fiche */}
-        <div
-          onPointerDown={handleHeaderPointerDown}
-          className="bg-[#0F2942] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 sm:px-6 pt-2.5 pb-4 sm:py-5 text-white shadow-md shrink-0 sm:cursor-grab active:sm:cursor-grabbing sm:select-none"
-        >
+        <div className="w-full bg-white dark:bg-slate-900 dark:border dark:border-slate-800 h-[90dvh] sm:h-auto sm:max-h-[90dvh] rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden shadow-elevated-modal animate-panel-enter">
+          {/* En-tête de la fiche */}
+          <div
+            onPointerDown={handleHeaderPointerDown}
+            className="bg-[#0F2942] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 sm:px-6 pt-2.5 pb-4 sm:py-5 text-white shadow-md shrink-0 sm:cursor-grab active:sm:cursor-grabbing sm:select-none"
+          >
           <div className="sm:hidden w-10 h-1.5 bg-white/30 rounded-full mx-auto mb-2.5" />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -1466,6 +1468,7 @@ export function ApartmentDrawer({
               )}
             </div>
           )}
+          </div>
         </div>
       </div>
     </div>
