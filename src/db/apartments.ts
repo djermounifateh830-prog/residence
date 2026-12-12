@@ -102,6 +102,109 @@ function actorLabel(actor: {
   return actor.username || actor.phone || actor.email || actor.uid;
 }
 
+function rethrowCleanDbError(error: unknown, fallbackMessage: string): never {
+  if (!(error instanceof Error)) {
+    throw new Error(fallbackMessage);
+  }
+
+  let pgCause: {
+    code?: string;
+    detail?: string;
+    constraint?: string;
+    column?: string;
+    message?: string;
+  } | null = null;
+  let cur: unknown = error;
+  for (let i = 0; i < 4 && cur && typeof cur === 'object'; i++) {
+    const rec = cur as Record<string, unknown>;
+    if (typeof rec.code === 'string' || typeof rec.constraint === 'string') {
+      pgCause = {
+        code: typeof rec.code === 'string' ? rec.code : undefined,
+        detail: typeof rec.detail === 'string' ? rec.detail : undefined,
+        constraint: typeof rec.constraint === 'string' ? rec.constraint : undefined,
+        column: typeof rec.column === 'string' ? rec.column : undefined,
+        message: typeof rec.message === 'string' ? rec.message : undefined,
+      };
+      break;
+    }
+    cur = rec.cause;
+  }
+
+  const isRawDrizzleQuery = error.message.startsWith('Failed query:');
+  if (!isRawDrizzleQuery && !pgCause && !error.message.startsWith('Database')) {
+    throw error;
+  }
+
+  const causeMsg =
+    pgCause?.message ||
+    (error.cause instanceof Error ? error.cause.message : '') ||
+    error.message;
+
+  console.error('PostgreSQL error details:', {
+    code: pgCause?.code,
+    constraint: pgCause?.constraint,
+    column: pgCause?.column,
+    detail: pgCause?.detail,
+    causeMsg,
+  });
+
+  if (pgCause?.code === '23505') {
+    if (pgCause.constraint?.includes('bloc_numero')) {
+      throw new Error('Un appartement avec ce numéro existe déjà dans ce bloc.', {
+        cause: error,
+      });
+    }
+    if (pgCause.constraint?.includes('sous_compteur') || pgCause.detail?.includes('sous_compteur')) {
+      throw new Error('Ce numéro de sous-compteur est déjà utilisé par un autre appartement.', {
+        cause: error,
+      });
+    }
+    if (pgCause.constraint?.includes('username')) {
+      throw new Error('Ce numéro / identifiant de compte existe déjà.', {
+        cause: error,
+      });
+    }
+    throw new Error(
+      `Conflit d’unicité en base de données${pgCause.detail ? ` (${pgCause.detail})` : ''}.`,
+      { cause: error }
+    );
+  }
+
+  if (pgCause?.code === '42703' || pgCause?.code === '42P01') {
+    throw new Error(
+      `Base de données non synchronisée (${pgCause.message || 'colonne/table manquante'}). Exécutez "npm run db:push".`,
+      { cause: error }
+    );
+  }
+
+  if (
+    pgCause?.code === 'ECONNRESET' ||
+    pgCause?.code === 'ETIMEDOUT' ||
+    pgCause?.code === 'ECONNREFUSED' ||
+    pgCause?.code?.startsWith('08') ||
+    pgCause?.code?.startsWith('57P') ||
+    /Connection terminated|timeout|ECONNRESET|ETIMEDOUT/i.test(causeMsg)
+  ) {
+    throw new Error(
+      'Connexion à la base de données interrompue. Veuillez réessayer dans quelques secondes.',
+      { cause: error }
+    );
+  }
+
+  if (pgCause?.code === '22P02' || pgCause?.code === '22003') {
+    throw new Error(`Valeur ou format invalide (${pgCause.message || fallbackMessage}).`, {
+      cause: error,
+    });
+  }
+
+  throw new Error(
+    causeMsg && !causeMsg.startsWith('Failed query:')
+      ? `${fallbackMessage} (${causeMsg})`
+      : fallbackMessage,
+    { cause: error }
+  );
+}
+
 export async function logAudit(
   actor: {
     uid: string;
@@ -1009,18 +1112,6 @@ export async function updateApartmentMetadata(
         ? payload.numero.trim().toUpperCase()
         : existing.numero;
 
-    if (nextNumero !== existing.numero) {
-      const [dupNum] = await db
-        .select()
-        .from(apartments)
-        .where(and(eq(apartments.numero, nextNumero), ne(apartments.id, apartmentId)));
-      if (dupNum) {
-        throw new Error(
-          `L'appartement N° ${nextNumero} existe déjà (Bloc ${dupNum.bloc}).`
-        );
-      }
-    }
-
     const liveRanges = await getCurrentBlocRanges();
     const detectedBloc = detectBlocFromNumero(nextNumero, liveRanges);
     const nextBloc =
@@ -1031,6 +1122,21 @@ export async function updateApartmentMetadata(
     if (delegateBloc && nextBloc !== delegateBloc) {
       throw new Error(
         `Accès limité : le Délégué Bloc ${delegateBloc} ne peut pas déplacer un appartement vers le Bloc ${nextBloc}.`
+      );
+    }
+
+    const [dupNum] = await db
+      .select()
+      .from(apartments)
+      .where(
+        and(
+          eq(apartments.numero, nextNumero),
+          ne(apartments.id, apartmentId)
+        )
+      );
+    if (dupNum) {
+      throw new Error(
+        `L'appartement N° ${nextNumero} existe déjà (Bloc ${dupNum.bloc}).`
       );
     }
 
@@ -1154,10 +1260,7 @@ export async function updateApartmentMetadata(
     return updated;
   } catch (error) {
     console.error('Database query failed in updateApartmentMetadata:', error);
-    if (error instanceof Error && !error.message.startsWith('Database')) {
-      throw error;
-    }
-    throw new Error("Impossible de mettre à jour l'appartement.", { cause: error });
+    rethrowCleanDbError(error, "Impossible de mettre à jour l'appartement.");
   }
 }
 

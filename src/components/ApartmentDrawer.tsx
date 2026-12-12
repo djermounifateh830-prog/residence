@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Banknote,
@@ -95,6 +95,8 @@ export function ApartmentDrawer({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
+  const dragOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
   const lotQuarterReading: ApartmentQuarterReadingItem | null = apartment
     ? billingOverview?.readings.find((r) => r.apartmentId === apartment.id) ??
@@ -138,6 +140,53 @@ export function ApartmentDrawer({
     setError(null);
     setSuccessMsg(null);
   }, [apartment, lotQuarterReading?.nouveauIndex]);
+
+  const isOpen = Boolean(apartment);
+  useEffect(() => {
+    if (!isOpen) {
+      dragOffsetRef.current = { x: 0, y: 0 };
+      if (panelRef.current) {
+        panelRef.current.style.transform = '';
+      }
+    }
+  }, [isOpen]);
+
+  const handleHeaderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || window.innerWidth < 640) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest('button, a, input, select, textarea')) return;
+    const panel = panelRef.current;
+    if (!panel) return;
+
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const originX = dragOffsetRef.current.x;
+    const originY = dragOffsetRef.current.y;
+    const rect = panel.getBoundingClientRect();
+    const minDx = Math.min(0, -rect.left + 16);
+    const maxDx = Math.max(0, window.innerWidth - rect.right - 16);
+    const minDy = Math.min(0, -rect.top + 16);
+    const maxDy = Math.max(0, window.innerHeight - rect.bottom - 16);
+
+    const onMove = (ev: PointerEvent) => {
+      const dx = Math.max(minDx, Math.min(maxDx, ev.clientX - startClientX));
+      const dy = Math.max(minDy, Math.min(maxDy, ev.clientY - startClientY));
+      const nextX = originX + dx;
+      const nextY = originY + dy;
+      dragOffsetRef.current = { x: nextX, y: nextY };
+      panel.style.transform = `translate3d(${nextX}px, ${nextY}px, 0)`;
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
 
   const handleNumeroChange = (nextVal: string) => {
     setNumero(nextVal);
@@ -451,14 +500,20 @@ export function ApartmentDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs overflow-hidden"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label={`${t('aptDetailsAria')} ${apartment.numero}`}
     >
-      <div className="w-full max-w-full sm:max-w-lg bg-white dark:bg-slate-900 dark:border-s dark:border-slate-800 h-[90dvh] sm:h-full rounded-t-3xl sm:rounded-none flex flex-col overflow-hidden shadow-elevated-drawer animate-drawer-enter">
+      <div
+        ref={panelRef}
+        className="w-full max-w-full sm:max-w-xl bg-white dark:bg-slate-900 dark:border dark:border-slate-800 h-[90dvh] sm:h-auto sm:max-h-[90dvh] rounded-t-3xl sm:rounded-2xl flex flex-col overflow-hidden shadow-elevated-modal animate-panel-enter"
+      >
         {/* En-tête de la fiche */}
-        <div className="bg-[#0F2942] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 sm:px-6 pt-2.5 pb-4 sm:py-5 text-white shadow-md shrink-0">
+        <div
+          onPointerDown={handleHeaderPointerDown}
+          className="bg-[#0F2942] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 sm:px-6 pt-2.5 pb-4 sm:py-5 text-white shadow-md shrink-0 sm:cursor-grab active:sm:cursor-grabbing sm:select-none"
+        >
           <div className="sm:hidden w-10 h-1.5 bg-white/30 rounded-full mx-auto mb-2.5" />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">

@@ -43,6 +43,32 @@ export const createPool = () => {
 
 type DbType = NodePgDatabase<typeof schema>;
 
+function isTransientPgConnectionError(err: unknown): boolean {
+  let cur: unknown = err;
+  for (let i = 0; i < 4 && cur && typeof cur === 'object'; i++) {
+    const rec = cur as { code?: unknown; message?: unknown; cause?: unknown };
+    const code = typeof rec.code === 'string' ? rec.code : '';
+    const msg = typeof rec.message === 'string' ? rec.message : '';
+    if (
+      code === 'ECONNRESET' ||
+      code === 'EPIPE' ||
+      code === 'ETIMEDOUT' ||
+      code === 'ECONNREFUSED' ||
+      code === '57P01' ||
+      code === '57P02' ||
+      code === '57P03' ||
+      code.startsWith('08') ||
+      /Connection terminated|terminating connection|socket hang up|Client has encountered a connection error|timeout exceeded when trying to connect/i.test(
+        msg
+      )
+    ) {
+      return true;
+    }
+    cur = rec.cause;
+  }
+  return false;
+}
+
 function createResilientDb(realDb: DbType, pool: Pool, memDb: DbType): DbType {
   let mode: 'pending' | 'real' | 'memory' = 'pending';
 
@@ -51,7 +77,7 @@ function createResilientDb(realDb: DbType, pool: Pool, memDb: DbType): DbType {
       await Promise.race([
         pool.query('SELECT 1 FROM users LIMIT 1'),
         new Promise((_, reject) =>
-          setTimeout(() => reject(new Error('Database probe timeout')), 3000)
+          setTimeout(() => reject(new Error('Database probe timeout')), 12000)
         ),
       ]);
       mode = 'real';
@@ -70,7 +96,7 @@ function createResilientDb(realDb: DbType, pool: Pool, memDb: DbType): DbType {
   };
 
   const makeChain = (calls: Array<{ prop: string | symbol; args: unknown[] }>): unknown => {
-    const execute = async () => {
+    const executeOnce = async () => {
       const target = (await resolveDb()) as unknown as Record<string, (...a: unknown[]) => unknown>;
       let cur: unknown = target;
       for (const call of calls) {
@@ -78,6 +104,18 @@ function createResilientDb(realDb: DbType, pool: Pool, memDb: DbType): DbType {
         cur = fn.apply(cur, call.args);
       }
       return await (cur as Promise<unknown>);
+    };
+
+    const execute = async () => {
+      try {
+        return await executeOnce();
+      } catch (err) {
+        if (mode === 'real' && isTransientPgConnectionError(err)) {
+          await new Promise((r) => setTimeout(r, 250));
+          return await executeOnce();
+        }
+        throw err;
+      }
     };
 
     const proxy: unknown = new Proxy(
