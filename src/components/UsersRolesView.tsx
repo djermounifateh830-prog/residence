@@ -108,18 +108,18 @@ export function UsersRolesView({
   const [showAllAptPasswords, setShowAllAptPasswords] = useState(false);
 
   useEffect(() => {
-    setLocalPerms(rolePermissions);
+    setLocalPerms(rolePermissions || DEFAULT_ROLE_PERMISSIONS);
   }, [rolePermissions]);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiRequest<{ users: AppUser[] }>(
+      const data = await apiRequest<{ users?: AppUser[] }>(
         authCred,
         '/api/users'
       );
-      setUsersList(data.users);
+      setUsersList(Array.isArray(data?.users) ? data.users : []);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erreur de chargement.');
     } finally {
@@ -131,21 +131,30 @@ export function UsersRolesView({
     loadUsers();
   }, [loadUsers]);
 
+  const safeApartments = useMemo(
+    () => (Array.isArray(apartments) ? apartments : []),
+    [apartments]
+  );
+
   const staffUsers = useMemo(
     () =>
       usersList
-        .filter((u) => u.role !== 'occupant')
-        .sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || a.id - b.id),
+        .filter((u) => u && u.role !== 'occupant')
+        .sort(
+          (a, b) =>
+            (ROLE_ORDER[a.role] ?? 99) - (ROLE_ORDER[b.role] ?? 99) ||
+            (a.id ?? 0) - (b.id ?? 0)
+        ),
     [usersList]
   );
 
   const occupantUsers = useMemo(
     () =>
       usersList
-        .filter((u) => u.role === 'occupant')
+        .filter((u) => u && u.role === 'occupant')
         .sort((a, b) =>
-          (a.username || a.displayName).localeCompare(
-            b.username || b.displayName,
+          String(a.username || a.displayName || '').localeCompare(
+            String(b.username || b.displayName || ''),
             'fr',
             { numeric: true, sensitivity: 'base' }
           )
@@ -157,25 +166,28 @@ export function UsersRolesView({
     const q = aptSearchQuery.trim().toLowerCase();
     if (!q) return occupantUsers;
     return occupantUsers.filter((u) => {
-      const apt = apartments.find((a) => a.id === u.apartmentId);
+      const apt = safeApartments.find((a) => a.id === u.apartmentId);
       return (
-        (u.username || '').toLowerCase().includes(q) ||
-        u.displayName.toLowerCase().includes(q) ||
+        String(u.username || '').toLowerCase().includes(q) ||
+        String(u.displayName || '').toLowerCase().includes(q) ||
         (apt
-          ? `${apt.numero} ${apt.occupantNom} bloc ${apt.bloc}`
+          ? `${apt.numero || ''} ${apt.occupantNom || ''} bloc ${apt.bloc || ''}`
               .toLowerCase()
               .includes(q)
           : false)
       );
     });
-  }, [occupantUsers, aptSearchQuery, apartments]);
+  }, [occupantUsers, aptSearchQuery, safeApartments]);
 
   const sortedApartments = useMemo(
     () =>
-      [...apartments].sort((a, b) =>
-        a.numero.localeCompare(b.numero, 'fr', { numeric: true, sensitivity: 'base' })
+      [...safeApartments].sort((a, b) =>
+        String(a.numero || '').localeCompare(String(b.numero || ''), 'fr', {
+          numeric: true,
+          sensitivity: 'base',
+        })
       ),
-    [apartments]
+    [safeApartments]
   );
 
   const configuredApartments = useMemo(
@@ -618,7 +630,7 @@ export function UsersRolesView({
                         </div>
                         <div className="divide-y divide-slate-100 dark:divide-slate-800">
                           {domainPerms.map((perm) => {
-                            const checked = localPerms[r]?.[perm.key] ?? false;
+                            const checked = localPerms?.[r]?.[perm.key] ?? false;
                             const busy = savingRolePerm === `${r}:${perm.key}`;
                             const permTxt = trPerm(perm.key);
                             return (
@@ -1796,7 +1808,7 @@ function FragmentGroup({
             </td>
 
             {EDITABLE_ROLES.map((r) => {
-              const checked = localPerms[r]?.[perm.key] ?? false;
+              const checked = localPerms?.[r]?.[perm.key] ?? false;
               const busy = savingRolePerm === `${r}:${perm.key}`;
               return (
                 <td key={r} className="py-3.5 px-3 text-center">

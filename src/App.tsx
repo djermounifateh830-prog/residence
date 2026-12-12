@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Component, ErrorInfo, ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import { onAuthStateChanged, signOut, User } from 'firebase/auth';
 import {
   Building2,
@@ -41,6 +41,53 @@ import { BillingBreakdownModal } from './components/BillingBreakdownModal';
 import { QuarterReadingsModal } from './components/QuarterReadingsModal';
 
 type ActiveTab = 'apartments' | 'sources' | 'treasury' | 'users' | 'audit';
+
+class TabErrorBoundary extends Component<
+  { resetKey: string; children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  state = { hasError: false, message: '' };
+
+  static getDerivedStateFromError(error: Error) {
+    return {
+      hasError: true,
+      message: error?.message || "Erreur d'affichage.",
+    };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error('Tab render error:', error, info);
+  }
+
+  componentDidUpdate(prevProps: { resetKey: string }) {
+    if (prevProps.resetKey !== this.props.resetKey && this.state.hasError) {
+      this.setState({ hasError: false, message: '' });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          role="alert"
+          className="rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/80 p-5 space-y-3 text-sm text-rose-900 dark:text-rose-200"
+        >
+          <p className="font-semibold">
+            Impossible d’afficher cet onglet ({this.state.message}).
+          </p>
+          <button
+            type="button"
+            onClick={() => this.setState({ hasError: false, message: '' })}
+            className="min-h-[38px] px-4 rounded-xl bg-rose-700 dark:bg-rose-600 text-white text-xs font-bold hover:bg-rose-800 dark:hover:bg-rose-500 cursor-pointer"
+          >
+            Réessayer
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const { t, trRole } = useI18n();
@@ -607,24 +654,26 @@ export default function App() {
           )}
 
           {activeTab === 'users' && currentUser && canAccessAdminTabs && (
-            <UsersRolesView
-              currentUser={currentUser}
-              authCred={authCred}
-              apartments={apartments}
-              rolePermissions={rolePermissions}
-              onChanged={() => loadResidenceData(authCred)}
-              onOpenOwnPasswordModal={() => setShowPasswordModal(true)}
-              onGoToApartments={() => {
-                setActiveTab('apartments');
-                if (apartments.length === 0 && myPermissions.canEditApartments) {
-                  setShowAddModal(true);
-                }
-              }}
-              onEditApartment={(apt) => {
-                setActiveTab('apartments');
-                setSelectedApartment(apt);
-              }}
-            />
+            <TabErrorBoundary resetKey={`${activeTab}-${apartments.length}`}>
+              <UsersRolesView
+                currentUser={currentUser}
+                authCred={authCred}
+                apartments={apartments}
+                rolePermissions={rolePermissions}
+                onChanged={() => loadResidenceData(authCred)}
+                onOpenOwnPasswordModal={() => setShowPasswordModal(true)}
+                onGoToApartments={() => {
+                  setActiveTab('apartments');
+                  if (apartments.length === 0 && myPermissions.canEditApartments) {
+                    setShowAddModal(true);
+                  }
+                }}
+                onEditApartment={(apt) => {
+                  setActiveTab('apartments');
+                  setSelectedApartment(apt);
+                }}
+              />
+            </TabErrorBoundary>
           )}
 
           {activeTab === 'audit' && canViewJournalTab && (

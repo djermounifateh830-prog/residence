@@ -1716,15 +1716,20 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       lang,
       setLang,
       isRtl: lang === 'ar',
-      t: (key) => TRANSLATIONS[lang][key] ?? TRANSLATIONS.fr[key],
-      trRole: (role) => ROLE_LABELS_I18N[lang][role] ?? ROLE_LABELS[role],
+      t: (key) => TRANSLATIONS[lang]?.[key] ?? TRANSLATIONS.fr[key] ?? String(key),
+      trRole: (role) =>
+        ROLE_LABELS_I18N[lang]?.[role] ?? ROLE_LABELS[role] ?? String(role || ''),
       trRoleShort: (role) =>
-        ROLE_SHORT_I18N[lang][role] ?? ROLE_SHORT_LABELS[role],
+        ROLE_SHORT_I18N[lang]?.[role] ??
+        ROLE_SHORT_LABELS[role] ??
+        String(role || ''),
       trRoleDesc: (role) =>
-        ROLE_DESC_I18N[lang][role] ?? ROLE_DESCRIPTIONS[role],
+        ROLE_DESC_I18N[lang]?.[role] ?? ROLE_DESCRIPTIONS[role] ?? '',
       trDomain: (domain) =>
-        DOMAIN_I18N[lang][domain] ?? DOMAIN_LABELS[domain],
-      trPerm: (key) => PERM_I18N[lang][key],
+        DOMAIN_I18N[lang]?.[domain] ?? DOMAIN_LABELS[domain] ?? String(domain || ''),
+      trPerm: (key) =>
+        PERM_I18N[lang]?.[key] ??
+        PERM_I18N.fr[key] ?? { label: String(key), description: '' },
     }),
     [lang]
   );
