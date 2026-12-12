@@ -397,6 +397,35 @@ const TRANSLATIONS = {
       'Impossible d’attribuer ce profil : l’appartement N° {num} (Bloc {bloc}) n’est pas renseigné. Saisissez d’abord le nom du propriétaire et le téléphone.',
     noConfiguredPwdNotice:
       'Aucun appartement n’est encore renseigné (nom et téléphone requis). Renseignez un lot dans Appartements pour activer et gérer son mot de passe.',
+    allAttribution: 'Tous statuts fiche',
+    attributedOnly: 'Attribués',
+    unattributedOnly: 'Non attribués',
+    availableLotsGroup: 'Appartements disponibles (non attribués à l’équipe)',
+    noAvailableTeamLot: 'Aucun appartement disponible sans profil d’équipe',
+    allConfiguredAssignedNotice:
+      'Tous les appartements renseignés ({count}) ont déjà un profil d’équipe attribué.',
+    alreadyAssignedExcludedHint:
+      '{available} disponible(s) · {assigned} déjà attribué(s) à l’équipe (exclus de cette liste).',
+    errAptAlreadyAttributed:
+      'L’appartement N° {num} (Bloc {bloc}) est déjà attribué à {holder} ({role}).',
+    fixedLotAccountHint: 'Compte lié au lot',
+    unattributedPickerLabel: 'Appartement non attribué à renseigner',
+    chooseUnattributedPlaceholder: 'Choisir un appartement non attribué ({count})...',
+    allExistingAttributedHint:
+      'Tous les lots existants ({count}) sont déjà attribués. Saisissez un nouveau numéro ci-dessous si besoin.',
+    alreadyAttributedAlert:
+      'L’appartement N° {num} (Bloc {bloc}) est déjà attribué.',
+    openExistingLotBtn: 'Ouvrir la fiche de l’Appt {num}',
+    unattributedReadyHint:
+      'Lot N° {num} (Bloc {bloc}) non attribué — prêt à être renseigné.',
+    ownerAndPhoneNeededHint:
+      'Renseignez le nom ET le téléphone pour finaliser l’attribution de ce lot.',
+    duplicateMeterWarn:
+      'Ce N° de marqueur est déjà utilisé par l’Appt {num} (Bloc {bloc}).',
+    duplicateAptNumWarn:
+      'Le N° {num} existe déjà dans la résidence (Bloc {bloc}).',
+    statusAttributed: 'Attribué',
+    statusUnattributed: 'Non attribué',
 
     // AuditLogView
     loadingAudit: 'Chargement du journal...',
@@ -893,6 +922,35 @@ const TRANSLATIONS = {
       'تعذر تعيين الصفة: الشقة رقم {num} (العمارة {bloc}) غير مهيأة. أدخل أولاً اسم المالك ورقم الهاتف.',
     noConfiguredPwdNotice:
       'لا توجد أي شقة مهيأة بعد (الاسم والهاتف مطلوبان). أدخل بيانات الشقة في قسم الشقق لتفعيل وإدارة كلمة مرورها.',
+    allAttribution: 'كل حالات التعيين',
+    attributedOnly: 'معيّنة',
+    unattributedOnly: 'غير معيّنة',
+    availableLotsGroup: 'الشقق المتاحة (غير معيّنة للفريق)',
+    noAvailableTeamLot: 'لا توجد شقة متاحة بدون صفة فريق',
+    allConfiguredAssignedNotice:
+      'جميع الشقق المهيأة ({count}) لديها بالفعل صفة فريق معيّنة.',
+    alreadyAssignedExcludedHint:
+      '{available} متاحة · {assigned} معيّنة بالفعل للفريق (مستبعدة من هذه القائمة).',
+    errAptAlreadyAttributed:
+      'الشقة رقم {num} (العمارة {bloc}) معيّنة بالفعل لـ {holder} ({role}).',
+    fixedLotAccountHint: 'حساب مرتبط بالشقة',
+    unattributedPickerLabel: 'شقة غير معيّنة للإدخال',
+    chooseUnattributedPlaceholder: 'اختر شقة غير معيّنة ({count})...',
+    allExistingAttributedHint:
+      'جميع الشقق الحالية ({count}) معيّنة بالفعل. أدخل رقماً جديداً أدناه عند الحاجة.',
+    alreadyAttributedAlert:
+      'الشقة رقم {num} (العمارة {bloc}) معيّنة بالفعل.',
+    openExistingLotBtn: 'فتح ملف الشقة {num}',
+    unattributedReadyHint:
+      'الشقة رقم {num} (العمارة {bloc}) غير معيّنة — جاهزة للإدخال.',
+    ownerAndPhoneNeededHint:
+      'أدخل الاسم ورقم الهاتف معاً لإتمام تعيين هذه الشقة.',
+    duplicateMeterWarn:
+      'رقم العداد هذا مستخدم بالفعل للشقة {num} (العمارة {bloc}).',
+    duplicateAptNumWarn:
+      'رقم الشقة {num} موجود بالفعل في الإقامة (العمارة {bloc}).',
+    statusAttributed: 'معيّنة',
+    statusUnattributed: 'غير معيّنة',
 
     // AuditLogView
     loadingAudit: 'جاري تحميل السجل...',
@@ -1386,6 +1444,35 @@ const TRANSLATIONS = {
       'Cannot assign role: Apartment No. {num} (Block {bloc}) is not filled in. Enter the owner name and phone first.',
     noConfiguredPwdNotice:
       'No apartment is configured yet (name and phone required). Complete a lot in Apartments to enable and manage its password.',
+    allAttribution: 'All lot statuses',
+    attributedOnly: 'Assigned',
+    unattributedOnly: 'Unassigned',
+    availableLotsGroup: 'Available apartments (no team role)',
+    noAvailableTeamLot: 'No unassigned apartment available',
+    allConfiguredAssignedNotice:
+      'All configured apartments ({count}) already have an assigned team role.',
+    alreadyAssignedExcludedHint:
+      '{available} available · {assigned} already assigned to team (excluded from this list).',
+    errAptAlreadyAttributed:
+      'Apartment No. {num} (Block {bloc}) is already assigned to {holder} ({role}).',
+    fixedLotAccountHint: 'Account tied to lot',
+    unattributedPickerLabel: 'Unassigned apartment to fill in',
+    chooseUnattributedPlaceholder: 'Select an unassigned apartment ({count})...',
+    allExistingAttributedHint:
+      'All existing lots ({count}) are already assigned. Enter a new number below if needed.',
+    alreadyAttributedAlert:
+      'Apartment No. {num} (Block {bloc}) is already assigned.',
+    openExistingLotBtn: 'Open Appt {num} record',
+    unattributedReadyHint:
+      'Lot No. {num} (Block {bloc}) unassigned — ready to fill in.',
+    ownerAndPhoneNeededHint:
+      'Enter both owner name and phone to complete assigning this apartment.',
+    duplicateMeterWarn:
+      'This sub-meter serial is already used by Appt {num} (Block {bloc}).',
+    duplicateAptNumWarn:
+      'Apartment No. {num} already exists in the residence (Block {bloc}).',
+    statusAttributed: 'Assigned',
+    statusUnattributed: 'Unassigned',
 
     // AuditLogView
     loadingAudit: 'Loading activity log...',

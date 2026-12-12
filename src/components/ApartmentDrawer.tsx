@@ -61,7 +61,7 @@ export function ApartmentDrawer({
   onOpenBillingDetails,
   onOpenOwnPasswordModal,
 }: ApartmentDrawerProps) {
-  const { t, isRtl } = useI18n();
+  const { t, isRtl, trRole } = useI18n();
   const [bloc, setBloc] = useState<'A' | 'B' | 'C'>('A');
   const [numero, setNumero] = useState('');
   const [etage, setEtage] = useState('1');
@@ -466,6 +466,10 @@ export function ApartmentDrawer({
                 {t('lotLabel')} {apartment.lotOrder}/{totalLots} · {t('colBloc')}{' '}
                 {apartment.bloc} · {t('floor')} {apartment.etage || '—'}
                 {apartment.occupantNom ? ` · ${apartment.occupantNom}` : ''}
+                {apartment.assignedUserRole &&
+                apartment.assignedUserRole !== 'occupant'
+                  ? ` · ${trRole(apartment.assignedUserRole)}`
+                  : ''}
               </p>
               <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white mt-0.5 flex items-center gap-2">
                 <Building2 className="w-5 h-5 text-blue-300 shrink-0" />
@@ -1132,13 +1136,70 @@ export function ApartmentDrawer({
                 </label>
               )}
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="w-full min-h-[44px] px-4 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-sm font-bold shadow-sm hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap"
-              >
-                {t('saveInfoBtn')}
-              </button>
+              {(() => {
+                const cleanNum = numero.trim().toLowerCase();
+                const dupNumeroLot = cleanNum
+                  ? apartmentsList.find(
+                      (a) =>
+                        a.id !== apartment.id &&
+                        a.numero.trim().toLowerCase() === cleanNum
+                    ) || null
+                  : null;
+                const cleanMeter = sousCompteurSerie.trim().toLowerCase();
+                const dupMeterLot = cleanMeter
+                  ? apartmentsList.find(
+                      (a) =>
+                        a.id !== apartment.id &&
+                        a.sousCompteurSerie.trim().toLowerCase() === cleanMeter
+                    ) || null
+                  : null;
+                const partialOwner = Boolean(
+                  (occupantNom.trim() && !telephone.trim()) ||
+                    (!occupantNom.trim() && telephone.trim())
+                );
+                return (
+                  <>
+                    {partialOwner && (
+                      <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                        {t('ownerAndPhoneNeededHint')}
+                      </p>
+                    )}
+                    {dupNumeroLot && (
+                      <div
+                        role="alert"
+                        className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-2"
+                      >
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>
+                          {t('duplicateAptNumWarn')
+                            .replace('{num}', dupNumeroLot.numero)
+                            .replace('{bloc}', dupNumeroLot.bloc)}
+                        </span>
+                      </div>
+                    )}
+                    {dupMeterLot && (
+                      <div
+                        role="alert"
+                        className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-2"
+                      >
+                        <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                        <span>
+                          {t('duplicateMeterWarn')
+                            .replace('{num}', dupMeterLot.numero)
+                            .replace('{bloc}', dupMeterLot.bloc)}
+                        </span>
+                      </div>
+                    )}
+                    <button
+                      type="submit"
+                      disabled={saving || Boolean(dupNumeroLot) || Boolean(dupMeterLot)}
+                      className="w-full min-h-[44px] px-4 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-sm font-bold shadow-sm hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap"
+                    >
+                      {t('saveInfoBtn')}
+                    </button>
+                  </>
+                );
+              })()}
             </form>
           )}
 

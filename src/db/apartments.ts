@@ -716,6 +716,16 @@ export async function createStaffAccount(
         throw new Error('Appartement introuvable.');
       }
       assertApartmentConfigured(apt);
+      const holders = await db
+        .select()
+        .from(users)
+        .where(and(eq(users.apartmentId, apt.id), ne(users.role, 'occupant')));
+      if (holders.length > 0) {
+        const holder = holders[0];
+        throw new Error(
+          `L'appartement N° ${apt.numero} est déjà attribué (${holder.displayName || holder.username} · ${holder.role}).`
+        );
+      }
       linkedAptName = apt.occupantNom.trim();
       if (getDelegateBlocForRole(resolvedRole) !== null) {
         resolvedRole = delegateRoleForBloc(apt.bloc);
@@ -892,6 +902,26 @@ export async function getApartmentsForUser(viewer: DbUser) {
 
     const effectivePerms = await getEffectivePermissionsForUser(viewer);
     const canSeeAllBalances = effectivePerms.canViewDetailedBalances;
+    const canSeeStaffAssignment = viewer.role !== 'occupant' || canSeeAllBalances;
+
+    const staffUsersRows = await db
+      .select({
+        apartmentId: users.apartmentId,
+        role: users.role,
+        displayName: users.displayName,
+      })
+      .from(users)
+      .where(ne(users.role, 'occupant'));
+
+    const staffByAptId = new Map<number, { role: UserRole; displayName: string }>();
+    for (const su of staffUsersRows) {
+      if (su.apartmentId && isValidUserRole(su.role) && !staffByAptId.has(su.apartmentId)) {
+        staffByAptId.set(su.apartmentId, {
+          role: su.role,
+          displayName: su.displayName,
+        });
+      }
+    }
 
     return rows.map((row) => {
       const isOwn = viewer.apartmentId === row.id;
@@ -899,6 +929,8 @@ export async function getApartmentsForUser(viewer: DbUser) {
       const couleurListe: 'vert' | 'rouge' = isNonNegativeDecimal(row.soldeElectricite)
         ? 'vert'
         : 'rouge';
+      const staffInfo =
+        canSeeStaffAssignment || isOwn ? staffByAptId.get(row.id) ?? null : null;
 
       return {
         id: row.id,
@@ -925,6 +957,8 @@ export async function getApartmentsForUser(viewer: DbUser) {
         soldeAppelsFonds: showPrivateDetails ? row.soldeAppelsFonds : null,
         peutSaisirIndex: row.peutSaisirIndex,
         isOwnApartment: isOwn,
+        assignedUserRole: staffInfo ? staffInfo.role : null,
+        assignedUserDisplayName: staffInfo ? staffInfo.displayName : null,
         updatedAt: row.updatedAt,
       };
     });
@@ -975,6 +1009,18 @@ export async function updateApartmentMetadata(
         ? payload.numero.trim().toUpperCase()
         : existing.numero;
 
+    if (nextNumero !== existing.numero) {
+      const [dupNum] = await db
+        .select()
+        .from(apartments)
+        .where(and(eq(apartments.numero, nextNumero), ne(apartments.id, apartmentId)));
+      if (dupNum) {
+        throw new Error(
+          `L'appartement N° ${nextNumero} existe déjà (Bloc ${dupNum.bloc}).`
+        );
+      }
+    }
+
     const liveRanges = await getCurrentBlocRanges();
     const detectedBloc = detectBlocFromNumero(nextNumero, liveRanges);
     const nextBloc =
@@ -982,10 +1028,38 @@ export async function updateApartmentMetadata(
         ? payload.bloc
         : detectedBloc ?? existing.bloc;
 
+    if (delegateBloc && nextBloc !== delegateBloc) {
+      throw new Error(
+        `Accès limité : le Délégué Bloc ${delegateBloc} ne peut pas déplacer un appartement vers le Bloc ${nextBloc}.`
+      );
+    }
+
     const nextEtage =
       typeof payload.etage === 'string' ? payload.etage.trim() : existing.etage;
     if (nextEtage && !['1', '2', '3', '4', '5', '6'].includes(nextEtage)) {
       throw new Error("L'étage doit être compris entre 1 et 6.");
+    }
+
+    const nextSousCompteur =
+      typeof payload.sousCompteurSerie === 'string'
+        ? payload.sousCompteurSerie.trim()
+        : existing.sousCompteurSerie;
+
+    if (nextSousCompteur) {
+      const [dupMeter] = await db
+        .select()
+        .from(apartments)
+        .where(
+          and(
+            eq(apartments.sousCompteurSerie, nextSousCompteur),
+            ne(apartments.id, apartmentId)
+          )
+        );
+      if (dupMeter) {
+        throw new Error(
+          `Le N° de marqueur ${nextSousCompteur} est déjà attribué à l'appartement N° ${dupMeter.numero} (Bloc ${dupMeter.bloc}).`
+        );
+      }
     }
 
     const nextCoeff =
@@ -1018,10 +1092,7 @@ export async function updateApartmentMetadata(
           typeof payload.telephone === 'string'
             ? payload.telephone.trim()
             : existing.telephone,
-        sousCompteurSerie:
-          typeof payload.sousCompteurSerie === 'string'
-            ? payload.sousCompteurSerie.trim()
-            : existing.sousCompteurSerie,
+        sousCompteurSerie: nextSousCompteur,
         coefficient: nextCoeff,
         peutSaisirIndex: nextPeutSaisir,
         updatedAt: new Date(),
@@ -1147,10 +1218,34 @@ export async function upsertApartmentByNumero(
     payload.statutOccupation === 'non_occupe' ? 'non_occupe' : 'occupe';
 
   try {
+    const cleanSousCompteur =
+      typeof payload.sousCompteurSerie === 'string'
+        ? payload.sousCompteurSerie.trim()
+        : '';
+
     const [existing] = await db
       .select()
       .from(apartments)
       .where(eq(apartments.numero, cleanNumero));
+
+    if (cleanSousCompteur) {
+      const [dupMeter] = await db
+        .select()
+        .from(apartments)
+        .where(
+          existing
+            ? and(
+                eq(apartments.sousCompteurSerie, cleanSousCompteur),
+                ne(apartments.id, existing.id)
+              )
+            : eq(apartments.sousCompteurSerie, cleanSousCompteur)
+        );
+      if (dupMeter) {
+        throw new Error(
+          `Le N° de marqueur ${cleanSousCompteur} est déjà attribué à l'appartement N° ${dupMeter.numero} (Bloc ${dupMeter.bloc}).`
+        );
+      }
+    }
 
     if (existing) {
       if (
@@ -1905,6 +2000,16 @@ export async function updateUserAssignment(
     const nextApartmentId =
       updates.apartmentId !== undefined ? updates.apartmentId : target.apartmentId;
 
+    if (
+      updates.apartmentId !== undefined &&
+      target.uid.startsWith('apt:') &&
+      updates.apartmentId !== target.apartmentId
+    ) {
+      throw new Error(
+        `Ce compte correspond directement à l'appartement N° ${target.username}. Pour changer de titulaire, passez son profil sur « Utilisateur » puis attribuez l'autre appartement.`
+      );
+    }
+
     let linkedApt: typeof apartments.$inferSelect | null = null;
     if (nextApartmentId !== null && nextApartmentId !== undefined) {
       const [apt] = await db
@@ -1915,6 +2020,23 @@ export async function updateUserAssignment(
         throw new Error('Appartement introuvable.');
       }
       assertApartmentConfigured(apt);
+
+      const otherStaffHolders = await db
+        .select()
+        .from(users)
+        .where(
+          and(
+            eq(users.apartmentId, nextApartmentId),
+            ne(users.id, targetUserId),
+            ne(users.role, 'occupant')
+          )
+        );
+      if (otherStaffHolders.length > 0) {
+        const holder = otherStaffHolders[0];
+        throw new Error(
+          `L'appartement N° ${apt.numero} est déjà attribué à ${holder.displayName || holder.username} (${holder.role}).`
+        );
+      }
       linkedApt = apt;
     } else if (target.role !== 'super_admin' && (nextRole !== 'occupant' || updates.isActive === true)) {
       if (!target.phone.trim()) {
@@ -2016,10 +2138,19 @@ export async function assignApartmentRole(
     const nextBlocReferent = isDelegate ? apt.bloc : null;
     const isStaffRole = resolvedRole !== 'occupant';
 
-    const existingRows = await db
+    const allLinkedRows = await db
       .select()
       .from(users)
-      .where(and(eq(users.apartmentId, apt.id), ne(users.role, 'super_admin')));
+      .where(eq(users.apartmentId, apt.id));
+
+    const existingStaffHolder = allLinkedRows.find((u) => u.role !== 'occupant');
+    if (existingStaffHolder) {
+      throw new Error(
+        `L'appartement N° ${apt.numero} est déjà attribué (${existingStaffHolder.displayName || existingStaffHolder.username} · ${existingStaffHolder.role}). Modifiez son profil dans le tableau de l'équipe.`
+      );
+    }
+
+    const existingRows = allLinkedRows.filter((u) => u.role !== 'super_admin');
 
     let targetUser = existingRows[0];
     if (!targetUser) {

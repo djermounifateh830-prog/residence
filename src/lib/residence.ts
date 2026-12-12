@@ -26,6 +26,17 @@ export function isApartmentConfigured(apt: {
   return Boolean(apt.occupantNom?.trim() && apt.telephone?.trim());
 }
 
+export function isApartmentAttributed(apt: {
+  occupantNom?: string | null;
+  telephone?: string | null;
+  assignedUserRole?: string | null;
+}): boolean {
+  return (
+    isApartmentConfigured(apt) ||
+    Boolean(apt.assignedUserRole && apt.assignedUserRole !== 'occupant')
+  );
+}
+
 /**
  * Calcule les plages actuelles de numérotation par bloc à partir de la liste des appartements.
  */

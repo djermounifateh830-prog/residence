@@ -18,13 +18,18 @@ import {
   ApartmentQuarterReadingItem,
   BillingQuarterSummary,
 } from '../types';
-import { BlocRange, detectBlocFromNumero } from '../lib/residence';
+import {
+  BlocRange,
+  detectBlocFromNumero,
+  isApartmentAttributed,
+} from '../lib/residence';
 import { useI18n } from '../lib/i18n';
 
 type BlocFilter = 'TOUS' | 'A' | 'B' | 'C';
 type ListeFilter = 'TOUS' | 'vert' | 'rouge';
 type OccupationFilter = 'TOUS' | 'occupe' | 'non_occupe';
 type SoldeFilter = 'TOUS' | 'positif' | 'nul' | 'negatif';
+type AttributionFilter = 'TOUS' | 'attribue' | 'non_attribue';
 type SortKey =
   | 'lotOrder'
   | 'numero'
@@ -126,7 +131,7 @@ export function ApartmentsTable({
   onOpenBillingDetails,
   onOpenQuarterReadings,
 }: ApartmentsTableProps) {
-  const { t } = useI18n();
+  const { t, trRoleShort } = useI18n();
   const [globalSearch, setGlobalSearch] = useState('');
   const [blocFilter, setBlocFilter] = useState<BlocFilter>('TOUS');
   const [etageFilter, setEtageFilter] = useState<string>('TOUS');
@@ -134,6 +139,8 @@ export function ApartmentsTable({
     useState<OccupationFilter>('TOUS');
   const [listeFilter, setListeFilter] = useState<ListeFilter>('TOUS');
   const [soldeFilter, setSoldeFilter] = useState<SoldeFilter>('TOUS');
+  const [attributionFilter, setAttributionFilter] =
+    useState<AttributionFilter>('TOUS');
 
   const [showMobileFilters, setShowMobileFilters] = useState(false);
 
@@ -187,10 +194,29 @@ export function ApartmentsTable({
     [globalSearch, blocRanges]
   );
 
+  const attributionCounts = useMemo(() => {
+    const attributed = blocScopedApartments.filter((a) =>
+      isApartmentAttributed(a)
+    ).length;
+    return {
+      attributed,
+      unattributed: blocScopedApartments.length - attributed,
+    };
+  }, [blocScopedApartments]);
+
+  const detectedSearchApt = useMemo(() => {
+    const clean = globalSearch.trim().toLowerCase();
+    if (!clean) return null;
+    return (
+      apartments.find((a) => a.numero.trim().toLowerCase() === clean) || null
+    );
+  }, [apartments, globalSearch]);
+
   const secondaryFiltersCount =
     (etageFilter !== 'TOUS' ? 1 : 0) +
     (occupationFilter !== 'TOUS' ? 1 : 0) +
     (soldeFilter !== 'TOUS' ? 1 : 0) +
+    (attributionFilter !== 'TOUS' ? 1 : 0) +
     (sortKey !== 'lotOrder' || sortDir !== 'asc' ? 1 : 0);
 
   const hasActiveFilters = Boolean(
@@ -200,6 +226,7 @@ export function ApartmentsTable({
       occupationFilter !== 'TOUS' ||
       listeFilter !== 'TOUS' ||
       soldeFilter !== 'TOUS' ||
+      attributionFilter !== 'TOUS' ||
       sortKey !== 'lotOrder' ||
       sortDir !== 'asc'
   );
@@ -211,6 +238,7 @@ export function ApartmentsTable({
     setOccupationFilter('TOUS');
     setListeFilter('TOUS');
     setSoldeFilter('TOUS');
+    setAttributionFilter('TOUS');
     setSortKey('lotOrder');
     setSortDir('asc');
   };
@@ -241,6 +269,12 @@ export function ApartmentsTable({
         return false;
       }
 
+      if (canViewAnyDetails && attributionFilter !== 'TOUS') {
+        const attributed = isApartmentAttributed(apt);
+        if (attributionFilter === 'attribue' && !attributed) return false;
+        if (attributionFilter === 'non_attribue' && attributed) return false;
+      }
+
       if (soldeFilter !== 'TOUS') {
         const cents = parseScaledCents(apt.soldeElectricite);
         if (cents === null) return false;
@@ -251,13 +285,22 @@ export function ApartmentsTable({
 
       if (gNorm) {
         const aptTel = apt.telephone.replace(/[\s.-]/g, '').toLowerCase();
+        const roleText =
+          apt.assignedUserRole && apt.assignedUserRole !== 'occupant'
+            ? normalizeText(trRoleShort(apt.assignedUserRole))
+            : '';
+        const attrText = isApartmentAttributed(apt)
+          ? 'attribue'
+          : 'non attribue a saisir';
         const matchGlobal =
           matchesNumeroFilter(apt.numero, globalSearch) ||
           normalizeText(apt.occupantNom).includes(gNorm) ||
           normalizeText(apt.sousCompteurSerie).includes(gNorm) ||
           aptTel.includes(gCompact) ||
           `bloc ${apt.bloc.toLowerCase()}`.includes(gNorm) ||
-          `etage ${apt.etage.toLowerCase()}`.includes(gNorm);
+          `etage ${apt.etage.toLowerCase()}`.includes(gNorm) ||
+          (roleText ? roleText.includes(gNorm) : false) ||
+          (canViewAnyDetails && attrText.includes(gNorm));
         if (!matchGlobal) return false;
       }
 
@@ -325,6 +368,9 @@ export function ApartmentsTable({
     occupationFilter,
     listeFilter,
     soldeFilter,
+    attributionFilter,
+    canViewAnyDetails,
+    trRoleShort,
     sortKey,
     sortDir,
   ]);
@@ -614,6 +660,20 @@ export function ApartmentsTable({
                 {globalSearch.trim()}
               </span>{' '}
               → {t('colBloc')} {detectedSearchBloc}
+              {canViewAnyDetails && detectedSearchApt && (
+                <>
+                  {' '}
+                  ·{' '}
+                  {isApartmentAttributed(detectedSearchApt)
+                    ? `${t('statusAttributed')}${
+                        detectedSearchApt.assignedUserRole &&
+                        detectedSearchApt.assignedUserRole !== 'occupant'
+                          ? ` (${trRoleShort(detectedSearchApt.assignedUserRole)})`
+                          : ''
+                      }`
+                    : t('statusUnattributed')}
+                </>
+              )}
             </span>
           )}
         </div>
@@ -651,17 +711,36 @@ export function ApartmentsTable({
         </select>
 
         {canViewAnyDetails && (
-          <select
-            value={soldeFilter}
-            onChange={(e) => setSoldeFilter(e.target.value as SoldeFilter)}
-            aria-label={t('colBalance')}
-            className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-[#0F2942] dark:text-slate-100 shadow-control"
-          >
-            <option value="TOUS">{t('allBalances')}</option>
-            <option value="negatif">{t('debtLt0')}</option>
-            <option value="nul">{t('settledEq0')}</option>
-            <option value="positif">{t('advanceGt0')}</option>
-          </select>
+          <>
+            <select
+              value={attributionFilter}
+              onChange={(e) =>
+                setAttributionFilter(e.target.value as AttributionFilter)
+              }
+              aria-label={t('allAttribution')}
+              className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-[#0F2942] dark:text-slate-100 shadow-control"
+            >
+              <option value="TOUS">{t('allAttribution')}</option>
+              <option value="attribue">
+                {t('attributedOnly')} ({attributionCounts.attributed})
+              </option>
+              <option value="non_attribue">
+                {t('unattributedOnly')} ({attributionCounts.unattributed})
+              </option>
+            </select>
+
+            <select
+              value={soldeFilter}
+              onChange={(e) => setSoldeFilter(e.target.value as SoldeFilter)}
+              aria-label={t('colBalance')}
+              className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-[#0F2942] dark:text-slate-100 shadow-control"
+            >
+              <option value="TOUS">{t('allBalances')}</option>
+              <option value="negatif">{t('debtLt0')}</option>
+              <option value="nul">{t('settledEq0')}</option>
+              <option value="positif">{t('advanceGt0')}</option>
+            </select>
+          </>
         )}
 
         <div className={`md:hidden flex gap-1.5 ${canViewAnyDetails ? '' : 'col-span-2'}`}>
@@ -889,9 +968,21 @@ export function ApartmentsTable({
                     {canViewAnyDetails && (
                       <>
                         <td className="py-2.5 px-3 font-medium text-[#0F2942] dark:text-slate-100">
-                          {apt.occupantNom || (
-                            <span className="text-amber-800 dark:text-amber-400 font-medium">{t('toFill')}</span>
-                          )}
+                          <div>
+                            {apt.occupantNom ? (
+                              <span>{apt.occupantNom}</span>
+                            ) : (
+                              <span className="text-amber-800 dark:text-amber-400 font-medium">
+                                {t('toFill')}
+                              </span>
+                            )}
+                            {apt.assignedUserRole &&
+                              apt.assignedUserRole !== 'occupant' && (
+                                <span className="ms-1.5 text-xs font-bold text-blue-700 dark:text-blue-400">
+                                  · {trRoleShort(apt.assignedUserRole)}
+                                </span>
+                              )}
+                          </div>
                         </td>
                         <td className="py-2.5 px-3 font-mono-tabular text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">
                           {apt.telephone || (
@@ -1009,6 +1100,12 @@ export function ApartmentsTable({
                     >
                       {apt.occupantNom || t('ownerToEnterShort')}
                     </span>
+                    {apt.assignedUserRole &&
+                      apt.assignedUserRole !== 'occupant' && (
+                        <span className="text-xs font-bold text-blue-700 dark:text-blue-400 shrink-0">
+                          · {trRoleShort(apt.assignedUserRole)}
+                        </span>
+                      )}
                     {apt.isOwnApartment && (
                       <span className="text-xs font-bold text-blue-700 dark:text-blue-400 shrink-0">
                         · {t('myLot')}

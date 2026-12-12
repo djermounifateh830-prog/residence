@@ -791,6 +791,10 @@ export default function App() {
             authCred={authCred}
             onClose={() => setShowAddModal(false)}
             onSuccess={() => loadResidenceData(authCred)}
+            onOpenExistingApartment={(apt) => {
+              setShowAddModal(false);
+              setSelectedApartment(apt);
+            }}
           />
           <BlocDistributionModal
             isOpen={showBlocModal}

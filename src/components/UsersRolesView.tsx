@@ -200,25 +200,60 @@ export function UsersRolesView({
     [sortedApartments]
   );
 
+  const staffByApartmentId = useMemo(() => {
+    const map = new Map<number, AppUser>();
+    for (const u of usersList) {
+      if (u && u.role !== 'occupant' && u.apartmentId && !map.has(u.apartmentId)) {
+        map.set(u.apartmentId, u);
+      }
+    }
+    return map;
+  }, [usersList]);
+
+  const availableConfiguredApartments = useMemo(
+    () => configuredApartments.filter((a) => !staffByApartmentId.has(a.id)),
+    [configuredApartments, staffByApartmentId]
+  );
+
+  const availableUnconfiguredApartments = useMemo(
+    () => unconfiguredApartments.filter((a) => !staffByApartmentId.has(a.id)),
+    [unconfiguredApartments, staffByApartmentId]
+  );
+
+  const alreadyAssignedStaffCount =
+    configuredApartments.length - availableConfiguredApartments.length;
+
   const selectedAssignAnyApt = useMemo(
     () => sortedApartments.find((a) => String(a.id) === assignAptId) || null,
     [sortedApartments, assignAptId]
   );
 
+  const selectedAssignHolder = useMemo(
+    () =>
+      selectedAssignAnyApt
+        ? staffByApartmentId.get(selectedAssignAnyApt.id) || null
+        : null,
+    [selectedAssignAnyApt, staffByApartmentId]
+  );
+
   const selectedAssignApt = useMemo(
     () =>
-      selectedAssignAnyApt && isApartmentConfigured(selectedAssignAnyApt)
+      selectedAssignAnyApt &&
+      isApartmentConfigured(selectedAssignAnyApt) &&
+      !selectedAssignHolder
         ? selectedAssignAnyApt
         : null,
-    [selectedAssignAnyApt]
+    [selectedAssignAnyApt, selectedAssignHolder]
   );
 
   const selectedAssignUnconfiguredApt = useMemo(
     () =>
-      selectedAssignAnyApt && !isApartmentConfigured(selectedAssignAnyApt)
+      selectedAssignAnyApt &&
+      !isApartmentConfigured(selectedAssignAnyApt) &&
+      !selectedAssignHolder
         ? selectedAssignAnyApt
         : null,
-    [selectedAssignAnyApt]
+    [selectedAssignAnyApt, selectedAssignHolder]
   );
 
   const assignRoleOptions = useMemo<StaffCreatableRole[]>(() => {
@@ -338,6 +373,20 @@ export function UsersRolesView({
       return;
     }
 
+    if (selectedAssignHolder && selectedAssignAnyApt) {
+      const msg = t('errAptAlreadyAttributed')
+        .replace('{num}', selectedAssignAnyApt.numero)
+        .replace('{bloc}', selectedAssignAnyApt.bloc)
+        .replace(
+          '{holder}',
+          selectedAssignHolder.displayName || selectedAssignHolder.username || ''
+        )
+        .replace('{role}', trRole(selectedAssignHolder.role));
+      setAssignFormError(msg);
+      setError(msg);
+      return;
+    }
+
     if (selectedAssignUnconfiguredApt) {
       const msg = t('errAptNotConfigured')
         .replace('{num}', selectedAssignUnconfiguredApt.numero)
@@ -354,6 +403,16 @@ export function UsersRolesView({
       return;
     }
 
+    if (availableConfiguredApartments.length === 0) {
+      const msg = t('allConfiguredAssignedNotice').replace(
+        '{count}',
+        String(configuredApartments.length)
+      );
+      setAssignFormError(msg);
+      setError(msg);
+      return;
+    }
+
     if (!assignAptId) {
       const msg = t('errChooseAptFirst');
       setAssignFormError(msg);
@@ -361,7 +420,9 @@ export function UsersRolesView({
       return;
     }
 
-    const chosenApt = configuredApartments.find((a) => String(a.id) === assignAptId);
+    const chosenApt = availableConfiguredApartments.find(
+      (a) => String(a.id) === assignAptId
+    );
     if (!chosenApt) {
       const fallback = selectedAssignAnyApt
         ? t('errAptNotConfigured')
@@ -779,13 +840,26 @@ export function UsersRolesView({
                   </div>
                 )}
 
+                {configuredApartments.length > 0 &&
+                  availableConfiguredApartments.length === 0 && (
+                    <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800/70 text-xs text-blue-900 dark:text-blue-200">
+                      {t('allConfiguredAssignedNotice').replace(
+                        '{count}',
+                        String(configuredApartments.length)
+                      )}
+                    </div>
+                  )}
+
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                       {t('aptInListLabel')}
                     </label>
                     <select
-                      disabled={sortedApartments.length === 0}
+                      disabled={
+                        availableConfiguredApartments.length === 0 &&
+                        availableUnconfiguredApartments.length === 0
+                      }
                       value={assignAptId}
                       onChange={(e) => {
                         const nextId = e.target.value;
@@ -805,31 +879,23 @@ export function UsersRolesView({
                         {sortedApartments.length === 0
                           ? t('noConfiguredAptOption')
                           : configuredApartments.length === 0
-                            ? `${t('noConfiguredAptOption')} (${unconfiguredApartments.length})`
-                            : t('chooseApt')}
+                            ? `${t('noConfiguredAptOption')} (${availableUnconfiguredApartments.length})`
+                            : availableConfiguredApartments.length === 0
+                              ? t('noAvailableTeamLot')
+                              : t('chooseApt')}
                       </option>
-                      {configuredApartments.length > 0 && (
-                        <optgroup label={t('eligibleLotsGroup')}>
-                          {configuredApartments.map((a) => {
-                            const existingUser = usersList.find(
-                              (u) => u.role !== 'super_admin' && u.apartmentId === a.id
-                            );
-                            const roleTag =
-                              existingUser && existingUser.role !== 'occupant'
-                                ? ` · ${trRole(existingUser.role)}`
-                                : '';
-                            return (
-                              <option key={a.id} value={a.id}>
-                                {t('apptPrefix')} {a.numero} ({t('colBloc')} {a.bloc}) — {a.occupantNom}
-                                {roleTag}
-                              </option>
-                            );
-                          })}
+                      {availableConfiguredApartments.length > 0 && (
+                        <optgroup label={t('availableLotsGroup')}>
+                          {availableConfiguredApartments.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {t('apptPrefix')} {a.numero} ({t('colBloc')} {a.bloc}) — {a.occupantNom}
+                            </option>
+                          ))}
                         </optgroup>
                       )}
-                      {unconfiguredApartments.length > 0 && (
+                      {availableUnconfiguredApartments.length > 0 && (
                         <optgroup label={t('incompleteLotsGroup')}>
-                          {unconfiguredApartments.map((a) => (
+                          {availableUnconfiguredApartments.map((a) => (
                             <option key={a.id} value={a.id}>
                               {t('apptPrefix')} {a.numero} ({t('colBloc')} {a.bloc}) — {t('unconfiguredAptTag')}
                             </option>
@@ -840,7 +906,11 @@ export function UsersRolesView({
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                       {selectedAssignApt
                         ? `${t('personalLotProtected')} (${t('apptPrefix')} ${selectedAssignApt.numero} · ${t('colBloc')} ${selectedAssignApt.bloc}).`
-                        : t('configuredLotsOnlyHint')}
+                        : alreadyAssignedStaffCount > 0
+                          ? t('alreadyAssignedExcludedHint')
+                              .replace('{available}', String(availableConfiguredApartments.length))
+                              .replace('{assigned}', String(alreadyAssignedStaffCount))
+                          : t('configuredLotsOnlyHint')}
                     </p>
                   </div>
 
@@ -936,9 +1006,16 @@ export function UsersRolesView({
           <div className="md:hidden space-y-2.5">
             {staffUsers.map((u) => {
               const isSuperAccount = u.role === 'super_admin';
+              const isAptBoundAccount =
+                typeof u.uid === 'string' && u.uid.startsWith('apt:');
               const linkedApt = apartments.find((a) => a.id === u.apartmentId);
               const linkedConfiguredApt =
                 linkedApt && isApartmentConfigured(linkedApt) ? linkedApt : null;
+              const rowEligibleLots = configuredApartments.filter(
+                (a) =>
+                  !staffByApartmentId.has(a.id) ||
+                  staffByApartmentId.get(a.id)?.id === u.id
+              );
               const lockedBloc = getDelegateBlocForRole(u.role);
               const scopeLabel = lockedBloc
                 ? `${t('scopeBloc')} ${linkedApt?.bloc || lockedBloc}`
@@ -1014,35 +1091,66 @@ export function UsersRolesView({
                       )}
 
                       <div>
-                        <select
-                          value={linkedConfiguredApt ? linkedConfiguredApt.id : ''}
-                          disabled={
-                            savingId === u.id || configuredApartments.length === 0
-                          }
-                          onChange={(e) =>
-                            handleUpdateUser(u.id, {
-                              apartmentId: e.target.value
-                                ? Number(e.target.value)
-                                : null,
-                            })
-                          }
-                          className="w-full min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 font-mono-tabular disabled:bg-slate-100 dark:disabled:bg-slate-800/50"
-                        >
-                          <option value="">
-                            {configuredApartments.length === 0
-                              ? t('noConfiguredAptOption')
-                              : t('none')}
-                          </option>
-                          {configuredApartments.map((a) => (
-                            <option key={a.id} value={a.id}>
-                              {t('apptPrefix')} {a.numero} · {t('colBloc')} {a.bloc} — {a.occupantNom}
+                        {isAptBoundAccount && linkedApt ? (
+                          <div className="min-h-[40px] px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs font-mono-tabular text-[#16324F] dark:text-slate-100 flex items-center justify-between gap-2">
+                            <span>
+                              {t('apptPrefix')} {linkedApt.numero} · {t('colBloc')}{' '}
+                              {linkedApt.bloc}
+                              {linkedApt.occupantNom ? ` — ${linkedApt.occupantNom}` : ''}
+                            </span>
+                            <span className="text-[11px] font-sans text-slate-500 dark:text-slate-400 shrink-0">
+                              {t('fixedLotAccountHint')}
+                            </span>
+                          </div>
+                        ) : (
+                          <select
+                            value={linkedApt ? linkedApt.id : ''}
+                            disabled={
+                              savingId === u.id ||
+                              (rowEligibleLots.length === 0 && !linkedApt)
+                            }
+                            onChange={(e) =>
+                              handleUpdateUser(u.id, {
+                                apartmentId: e.target.value
+                                  ? Number(e.target.value)
+                                  : null,
+                              })
+                            }
+                            className="w-full min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 font-mono-tabular disabled:bg-slate-100 dark:disabled:bg-slate-800/50"
+                          >
+                            <option value="">
+                              {rowEligibleLots.length === 0 && !linkedApt
+                                ? t('noConfiguredAptOption')
+                                : t('none')}
                             </option>
-                          ))}
-                        </select>
-                        {(configuredApartments.length === 0 || (linkedApt && !linkedConfiguredApt)) && (
-                          <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-1">
-                            {t('incompleteLotBadge')}
-                          </p>
+                            {linkedApt && !linkedConfiguredApt && (
+                              <option value={linkedApt.id}>
+                                {t('apptPrefix')} {linkedApt.numero} · {t('colBloc')}{' '}
+                                {linkedApt.bloc} — {t('unconfiguredAptTag')}
+                              </option>
+                            )}
+                            {rowEligibleLots.map((a) => (
+                              <option key={a.id} value={a.id}>
+                                {t('apptPrefix')} {a.numero} · {t('colBloc')} {a.bloc} — {a.occupantNom}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        {linkedApt && !linkedConfiguredApt && (
+                          <div className="flex items-center justify-between gap-2 mt-1">
+                            <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                              {t('incompleteLotBadge')}
+                            </p>
+                            {onEditApartment && (
+                              <button
+                                type="button"
+                                onClick={() => onEditApartment(linkedApt)}
+                                className="text-[11px] font-bold text-amber-800 dark:text-amber-300 underline cursor-pointer shrink-0"
+                              >
+                                {t('completeAptBtn').replace('{num}', linkedApt.numero)}
+                              </button>
+                            )}
+                          </div>
                         )}
                       </div>
                     </div>
@@ -1072,11 +1180,18 @@ export function UsersRolesView({
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {staffUsers.map((u) => {
                     const isSuperAccount = u.role === 'super_admin';
+                    const isAptBoundAccount =
+                      typeof u.uid === 'string' && u.uid.startsWith('apt:');
                     const linkedApt = apartments.find((a) => a.id === u.apartmentId);
                     const linkedConfiguredApt =
                       linkedApt && isApartmentConfigured(linkedApt)
                         ? linkedApt
                         : null;
+                    const rowEligibleLots = configuredApartments.filter(
+                      (a) =>
+                        !staffByApartmentId.has(a.id) ||
+                        staffByApartmentId.get(a.id)?.id === u.id
+                    );
                     const lockedBloc = getDelegateBlocForRole(u.role);
                     const scopeLabel = lockedBloc
                       ? `${t('scopeBloc')} ${linkedApt?.bloc || lockedBloc}`
@@ -1140,39 +1255,69 @@ export function UsersRolesView({
                         <td className="py-3.5 px-4">
                           {isSuperAdmin ? (
                             <div className="space-y-1">
-                              <select
-                                value={
-                                  linkedConfiguredApt ? linkedConfiguredApt.id : ''
-                                }
-                                disabled={
-                                  savingId === u.id ||
-                                  configuredApartments.length === 0
-                                }
-                                onChange={(e) =>
-                                  handleUpdateUser(u.id, {
-                                    apartmentId: e.target.value
-                                      ? Number(e.target.value)
-                                      : null,
-                                  })
-                                }
-                                className="min-h-[38px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 font-mono-tabular shadow-control disabled:bg-slate-100 dark:disabled:bg-slate-800/50 focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
-                              >
-                                <option value="">
-                                  {configuredApartments.length === 0
-                                    ? t('noConfiguredAptOption')
-                                    : t('none')}
-                                </option>
-                                {configuredApartments.map((a) => (
-                                  <option key={a.id} value={a.id}>
-                                    {t('apptPrefix')} {a.numero} · {t('colBloc')}{' '}
-                                    {a.bloc} — {a.occupantNom}
+                              {isAptBoundAccount && linkedApt ? (
+                                <div className="inline-flex items-center gap-2 min-h-[38px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-xs font-mono-tabular text-[#16324F] dark:text-slate-100">
+                                  <span>
+                                    {t('apptPrefix')} {linkedApt.numero} · {t('colBloc')}{' '}
+                                    {linkedApt.bloc}
+                                    {linkedApt.occupantNom
+                                      ? ` — ${linkedApt.occupantNom}`
+                                      : ''}
+                                  </span>
+                                </div>
+                              ) : (
+                                <select
+                                  value={linkedApt ? linkedApt.id : ''}
+                                  disabled={
+                                    savingId === u.id ||
+                                    (rowEligibleLots.length === 0 && !linkedApt)
+                                  }
+                                  onChange={(e) =>
+                                    handleUpdateUser(u.id, {
+                                      apartmentId: e.target.value
+                                        ? Number(e.target.value)
+                                        : null,
+                                    })
+                                  }
+                                  className="min-h-[38px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 font-mono-tabular shadow-control disabled:bg-slate-100 dark:disabled:bg-slate-800/50 focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
+                                >
+                                  <option value="">
+                                    {rowEligibleLots.length === 0 && !linkedApt
+                                      ? t('noConfiguredAptOption')
+                                      : t('none')}
                                   </option>
-                                ))}
-                              </select>
-                              {(configuredApartments.length === 0 || (linkedApt && !linkedConfiguredApt)) && (
-                                <p className="text-[11px] text-amber-700 dark:text-amber-400">
-                                  {t('incompleteLotBadge')}
-                                </p>
+                                  {linkedApt && !linkedConfiguredApt && (
+                                    <option value={linkedApt.id}>
+                                      {t('apptPrefix')} {linkedApt.numero} · {t('colBloc')}{' '}
+                                      {linkedApt.bloc} — {t('unconfiguredAptTag')}
+                                    </option>
+                                  )}
+                                  {rowEligibleLots.map((a) => (
+                                    <option key={a.id} value={a.id}>
+                                      {t('apptPrefix')} {a.numero} · {t('colBloc')}{' '}
+                                      {a.bloc} — {a.occupantNom}
+                                    </option>
+                                  ))}
+                                </select>
+                              )}
+                              {linkedApt && !linkedConfiguredApt && (
+                                <div className="flex items-center gap-2">
+                                  <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                                    {t('incompleteLotBadge')}
+                                  </p>
+                                  {onEditApartment && (
+                                    <button
+                                      type="button"
+                                      onClick={() => onEditApartment(linkedApt)}
+                                      className="text-[11px] font-bold text-amber-800 dark:text-amber-300 underline cursor-pointer"
+                                    >
+                                      {t('completeAptBtn').replace(
+                                        '{num}',
+                                        linkedApt.numero
+                                      )}
+                                    </button>
+                                  )}
+                                </div>
                               )}
                             </div>
                           ) : (

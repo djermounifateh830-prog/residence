@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
-import { Building2, Check, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { AlertTriangle, Building2, Check, X } from 'lucide-react';
 import { Apartment } from '../types';
 import { AuthCredential, apiRequest } from '../lib/api';
 import {
   BlocRange,
   detectBlocFromNumero,
+  isApartmentAttributed,
   suggestFloorFromNumero,
 } from '../lib/residence';
 import { useI18n } from '../lib/i18n';
@@ -16,6 +17,7 @@ interface AddApartmentModalProps {
   authCred: AuthCredential;
   onClose: () => void;
   onSuccess: () => Promise<void>;
+  onOpenExistingApartment?: (apt: Apartment) => void;
 }
 
 export function AddApartmentModal({
@@ -25,8 +27,9 @@ export function AddApartmentModal({
   authCred,
   onClose,
   onSuccess,
+  onOpenExistingApartment,
 }: AddApartmentModalProps) {
-  const { t } = useI18n();
+  const { t, trRole } = useI18n();
   const [numero, setNumero] = useState('');
   const [bloc, setBloc] = useState<'A' | 'B' | 'C'>('A');
   const [blocAuto, setBlocAuto] = useState(false);
@@ -39,9 +42,57 @@ export function AddApartmentModal({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setError(null);
+    }
+  }, [isOpen]);
+
+  const unattributedLots = useMemo(
+    () =>
+      [...apartments]
+        .filter((a) => !isApartmentAttributed(a))
+        .sort((a, b) =>
+          String(a.numero || '').localeCompare(String(b.numero || ''), 'fr', {
+            numeric: true,
+            sensitivity: 'base',
+          })
+        ),
+    [apartments]
+  );
+
   const selectedRange = useMemo(
     () => blocRanges.find((r) => r.bloc === bloc) ?? null,
     [blocRanges, bloc]
+  );
+
+  const existingLot = useMemo(() => {
+    const trimmed = numero.trim().toLowerCase();
+    if (!trimmed) return null;
+    return (
+      apartments.find((a) => a.numero.trim().toLowerCase() === trimmed) || null
+    );
+  }, [apartments, numero]);
+
+  const existingAttributed = Boolean(
+    existingLot && isApartmentAttributed(existingLot)
+  );
+
+  const duplicateMeterLot = useMemo(() => {
+    const clean = sousCompteurSerie.trim().toLowerCase();
+    if (!clean) return null;
+    return (
+      apartments.find(
+        (a) =>
+          a.id !== existingLot?.id &&
+          a.sousCompteurSerie.trim().toLowerCase() === clean
+      ) || null
+    );
+  }, [apartments, sousCompteurSerie, existingLot]);
+
+  const partialOwnerWarning = Boolean(
+    (occupantNom.trim() && !telephone.trim()) ||
+      (!occupantNom.trim() && telephone.trim())
   );
 
   const rangeHint = useMemo(() => {
@@ -49,10 +100,21 @@ export function AddApartmentModal({
     const num = /^\d+$/.test(trimmed) ? Number(trimmed) : null;
     const detected = trimmed ? detectBlocFromNumero(trimmed, blocRanges) : null;
 
-    if (prefilledExisting) {
+    if (existingLot && existingAttributed) {
+      return {
+        tone: 'warn' as const,
+        text: t('alreadyAttributedAlert')
+          .replace('{num}', existingLot.numero)
+          .replace('{bloc}', existingLot.bloc),
+      };
+    }
+
+    if (prefilledExisting && existingLot) {
       return {
         tone: 'ok' as const,
-        text: `Lot existant pré-rempli (Bloc ${bloc})`,
+        text: t('unattributedReadyHint')
+          .replace('{num}', existingLot.numero)
+          .replace('{bloc}', existingLot.bloc),
       };
     }
 
@@ -96,17 +158,30 @@ export function AddApartmentModal({
       tone: 'neutral' as const,
       text: `Aucun lot configuré dans le Bloc ${bloc}`,
     };
-  }, [numero, bloc, blocAuto, prefilledExisting, blocRanges, selectedRange]);
+  }, [
+    numero,
+    bloc,
+    blocAuto,
+    prefilledExisting,
+    existingLot,
+    existingAttributed,
+    blocRanges,
+    selectedRange,
+    t,
+  ]);
 
   if (!isOpen) return null;
 
   const numeroPlaceholder =
-    selectedRange && selectedRange.count > 0
-      ? `Ex: ${selectedRange.start}`
-      : 'N° du lot';
+    unattributedLots.length > 0
+      ? `Ex: ${unattributedLots[0].numero}`
+      : selectedRange && selectedRange.count > 0
+        ? `Ex: ${selectedRange.end + 1}`
+        : 'N° du lot';
 
-  const handleNumeroChange = (val: string) => {
+  const applyLotSelection = (val: string) => {
     setNumero(val);
+    setError(null);
     const trimmed = val.trim().toLowerCase();
     const existing = trimmed
       ? apartments.find((a) => a.numero.trim().toLowerCase() === trimmed)
@@ -138,6 +213,22 @@ export function AddApartmentModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (existingAttributed && existingLot) {
+      setError(
+        t('alreadyAttributedAlert')
+          .replace('{num}', existingLot.numero)
+          .replace('{bloc}', existingLot.bloc)
+      );
+      return;
+    }
+    if (duplicateMeterLot) {
+      setError(
+        t('duplicateMeterWarn')
+          .replace('{num}', duplicateMeterLot.numero)
+          .replace('{bloc}', duplicateMeterLot.bloc)
+      );
+      return;
+    }
     setSaving(true);
     setError(null);
     try {
@@ -214,6 +305,81 @@ export function AddApartmentModal({
             </div>
           )}
 
+          {/* Sélecteur intelligent des lots non attribués uniquement */}
+          {apartments.length > 0 && (
+            <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/70 space-y-2">
+              <label className="block text-xs font-semibold text-[#0F2942] dark:text-slate-200">
+                {t('unattributedPickerLabel')} ({unattributedLots.length})
+              </label>
+              {unattributedLots.length > 0 ? (
+                <select
+                  value={existingLot && !existingAttributed ? existingLot.numero : ''}
+                  onChange={(e) => {
+                    if (e.target.value) {
+                      applyLotSelection(e.target.value);
+                    }
+                  }}
+                  className="w-full min-h-[42px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-sm text-[#0F2942] dark:text-slate-100 font-mono-tabular shadow-control focus:outline-none focus:border-blue-700 dark:focus:border-blue-400"
+                >
+                  <option value="">
+                    {t('chooseUnattributedPlaceholder').replace(
+                      '{count}',
+                      String(unattributedLots.length)
+                    )}
+                  </option>
+                  {unattributedLots.map((a) => (
+                    <option key={a.id} value={a.numero}>
+                      {t('apptPrefix')} {a.numero} · {t('colBloc')} {a.bloc} · {t('floor')}{' '}
+                      {a.etage || '—'}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                  {t('allExistingAttributedHint').replace(
+                    '{count}',
+                    String(apartments.length)
+                  )}
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Alerte si le numéro saisi est déjà attribué */}
+          {existingLot && existingAttributed && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-300 dark:border-amber-700/80 text-xs text-amber-950 dark:text-amber-100 space-y-2"
+            >
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                <div>
+                  <p className="font-bold">
+                    {t('alreadyAttributedAlert')
+                      .replace('{num}', existingLot.numero)
+                      .replace('{bloc}', existingLot.bloc)}
+                  </p>
+                  <p className="mt-0.5 text-amber-900/90 dark:text-amber-200/90">
+                    {existingLot.occupantNom || t('ownerToEnterShort')}
+                    {existingLot.telephone ? ` · ${existingLot.telephone}` : ''}
+                    {existingLot.assignedUserRole
+                      ? ` · ${trRole(existingLot.assignedUserRole)}`
+                      : ''}
+                  </p>
+                </div>
+              </div>
+              {onOpenExistingApartment && (
+                <button
+                  type="button"
+                  onClick={() => onOpenExistingApartment(existingLot)}
+                  className="min-h-[36px] px-3.5 rounded-lg bg-amber-900 dark:bg-amber-600 text-white text-xs font-bold hover:bg-amber-800 dark:hover:bg-amber-500 cursor-pointer"
+                >
+                  {t('openExistingLotBtn').replace('{num}', existingLot.numero)}
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Zone identification */}
           <div className="p-3.5 rounded-2xl bg-[#F4F6F9] dark:bg-slate-800/75 dark:border dark:border-slate-700/70 space-y-3">
             <div className="grid grid-cols-2 gap-3">
@@ -225,7 +391,7 @@ export function AddApartmentModal({
                   type="text"
                   required
                   value={numero}
-                  onChange={(e) => handleNumeroChange(e.target.value)}
+                  onChange={(e) => applyLotSelection(e.target.value)}
                   placeholder={numeroPlaceholder}
                   className="w-full min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20"
                 />
@@ -344,6 +510,12 @@ export function AddApartmentModal({
             </div>
           </div>
 
+          {partialOwnerWarning && !existingAttributed && (
+            <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+              {t('ownerAndPhoneNeededHint')}
+            </p>
+          )}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
@@ -388,6 +560,20 @@ export function AddApartmentModal({
               </div>
             </div>
           </div>
+
+          {duplicateMeterLot && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs flex items-start gap-2"
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                {t('duplicateMeterWarn')
+                  .replace('{num}', duplicateMeterLot.numero)
+                  .replace('{bloc}', duplicateMeterLot.bloc)}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Pied de page fixe */}
@@ -401,7 +587,7 @@ export function AddApartmentModal({
           </button>
           <button
             type="submit"
-            disabled={saving}
+            disabled={saving || existingAttributed || Boolean(duplicateMeterLot)}
             className="flex-1 sm:flex-none min-h-[44px] px-6 rounded-xl bg-[#16324F] dark:bg-blue-600 text-white text-sm font-semibold shadow-sm hover:bg-[#1E4266] dark:hover:bg-blue-500 disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap"
           >
             {saving ? t('saving') : t('save')}

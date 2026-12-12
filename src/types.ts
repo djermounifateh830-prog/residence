@@ -79,6 +79,8 @@ export interface Apartment {
   soldeAppelsFonds: string | null;
   peutSaisirIndex: boolean;
   isOwnApartment: boolean;
+  assignedUserRole?: UserRole | null;
+  assignedUserDisplayName?: string | null;
   updatedAt: string;
 }
 
