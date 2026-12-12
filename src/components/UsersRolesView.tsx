@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ChevronDown,
   ChevronUp,
   Eye,
@@ -44,6 +45,8 @@ interface UsersRolesViewProps {
   rolePermissions: RolePermissionsMap;
   onChanged: () => Promise<void>;
   onOpenOwnPasswordModal: () => void;
+  onGoToApartments?: () => void;
+  onEditApartment?: (apt: Apartment) => void;
 }
 
 type UsersSubTab = 'rights' | 'profiles' | 'passwords';
@@ -69,6 +72,8 @@ export function UsersRolesView({
   rolePermissions,
   onChanged,
   onOpenOwnPasswordModal,
+  onGoToApartments,
+  onEditApartment,
 }: UsersRolesViewProps) {
   const { t, trRole, trRoleShort, trRoleDesc, trDomain, trPerm } = useI18n();
   const [subTab, setSubTab] = useState<UsersSubTab>('profiles');
@@ -91,6 +96,7 @@ export function UsersRolesView({
   const [assignAptId, setAssignAptId] = useState<string>('');
   const [assignRole, setAssignRole] = useState<StaffCreatableRole>('tresorier');
   const [assigning, setAssigning] = useState(false);
+  const [assignFormError, setAssignFormError] = useState<string | null>(null);
 
   // Gestion des mots de passe
   const [selectedAptUserId, setSelectedAptUserId] = useState<string>('');
@@ -176,6 +182,39 @@ export function UsersRolesView({
     () => sortedApartments.filter((a) => isApartmentConfigured(a)),
     [sortedApartments]
   );
+
+  const unconfiguredApartments = useMemo(
+    () => sortedApartments.filter((a) => !isApartmentConfigured(a)),
+    [sortedApartments]
+  );
+
+  const selectedAssignAnyApt = useMemo(
+    () => sortedApartments.find((a) => String(a.id) === assignAptId) || null,
+    [sortedApartments, assignAptId]
+  );
+
+  const selectedAssignApt = useMemo(
+    () =>
+      selectedAssignAnyApt && isApartmentConfigured(selectedAssignAnyApt)
+        ? selectedAssignAnyApt
+        : null,
+    [selectedAssignAnyApt]
+  );
+
+  const selectedAssignUnconfiguredApt = useMemo(
+    () =>
+      selectedAssignAnyApt && !isApartmentConfigured(selectedAssignAnyApt)
+        ? selectedAssignAnyApt
+        : null,
+    [selectedAssignAnyApt]
+  );
+
+  const assignRoleOptions = useMemo<StaffCreatableRole[]>(() => {
+    if (!selectedAssignAnyApt) {
+      return ['tresorier', 'delegue_a', 'controleur', 'admin'];
+    }
+    return ['tresorier', delegateRoleForBloc(selectedAssignAnyApt.bloc), 'controleur', 'admin'];
+  }, [selectedAssignAnyApt]);
 
   const configuredOccupantUsers = useMemo(
     () =>
@@ -277,18 +316,53 @@ export function UsersRolesView({
 
   const handleAssignApartmentRole = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!assignAptId) {
-      setError('Veuillez choisir un appartement configuré dans la liste.');
+    setAssignFormError(null);
+    setSuccessMsg(null);
+
+    if (apartments.length === 0) {
+      const msg = t('noResidenceLotsNotice');
+      setAssignFormError(msg);
+      setError(msg);
       return;
     }
+
+    if (selectedAssignUnconfiguredApt) {
+      const msg = t('errAptNotConfigured')
+        .replace('{num}', selectedAssignUnconfiguredApt.numero)
+        .replace('{bloc}', selectedAssignUnconfiguredApt.bloc);
+      setAssignFormError(msg);
+      setError(msg);
+      return;
+    }
+
+    if (configuredApartments.length === 0) {
+      const msg = t('errNoConfiguredApt');
+      setAssignFormError(msg);
+      setError(msg);
+      return;
+    }
+
+    if (!assignAptId) {
+      const msg = t('errChooseAptFirst');
+      setAssignFormError(msg);
+      setError(msg);
+      return;
+    }
+
     const chosenApt = configuredApartments.find((a) => String(a.id) === assignAptId);
     if (!chosenApt) {
-      setError("Renseignez d'abord le nom du propriétaire et le téléphone de cet appartement.");
+      const fallback = selectedAssignAnyApt
+        ? t('errAptNotConfigured')
+            .replace('{num}', selectedAssignAnyApt.numero)
+            .replace('{bloc}', selectedAssignAnyApt.bloc)
+        : t('errNoConfiguredApt');
+      setAssignFormError(fallback);
+      setError(fallback);
       return;
     }
+
     setAssigning(true);
     setError(null);
-    setSuccessMsg(null);
     const isDelegate = getDelegateBlocForRole(assignRole) !== null;
     const resolvedRole = isDelegate ? delegateRoleForBloc(chosenApt.bloc) : assignRole;
     try {
@@ -301,6 +375,7 @@ export function UsersRolesView({
         }),
       });
       setAssignAptId('');
+      setAssignFormError(null);
       setShowAssignPanel(false);
       await loadUsers();
       await onChanged();
@@ -308,7 +383,9 @@ export function UsersRolesView({
         `${trRole(resolvedRole)} · ${t('apptPrefix')} ${chosenApt.numero}`
       );
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Attribution impossible.');
+      const msg = err instanceof Error ? err.message : 'Attribution impossible.';
+      setAssignFormError(msg);
+      setError(msg);
     } finally {
       setAssigning(false);
     }
@@ -356,17 +433,9 @@ export function UsersRolesView({
   }
 
   const isSuperAdmin = currentUser.role === 'super_admin';
-  const selectedAssignApt =
-    configuredApartments.find((a) => String(a.id) === assignAptId) || null;
-  const assignRoleOptions = useMemo<StaffCreatableRole[]>(() => {
-    if (!selectedAssignApt) {
-      return ['tresorier', 'delegue_a', 'controleur', 'admin'];
-    }
-    return ['tresorier', delegateRoleForBloc(selectedAssignApt.bloc), 'controleur', 'admin'];
-  }, [selectedAssignApt]);
   const effectiveAssignRole: StaffCreatableRole =
-    getDelegateBlocForRole(assignRole) !== null && selectedAssignApt
-      ? delegateRoleForBloc(selectedAssignApt.bloc)
+    getDelegateBlocForRole(assignRole) !== null && selectedAssignAnyApt
+      ? delegateRoleForBloc(selectedAssignAnyApt.bloc)
       : assignRole;
 
   return (
@@ -403,6 +472,7 @@ export function UsersRolesView({
                   setSubTab(tab.key);
                   setError(null);
                   setSuccessMsg(null);
+                  setAssignFormError(null);
                 }}
                 className={`inline-flex items-center gap-1.5 min-h-[42px] px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                   active
@@ -420,7 +490,11 @@ export function UsersRolesView({
         {subTab === 'profiles' && isSuperAdmin && (
           <button
             type="button"
-            onClick={() => setShowAssignPanel((prev) => !prev)}
+            onClick={() => {
+              setAssignFormError(null);
+              setError(null);
+              setShowAssignPanel((prev) => !prev);
+            }}
             className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-bold shadow-sm hover:bg-blue-800 dark:hover:bg-blue-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <UserPlus className="w-4 h-4" />
@@ -590,8 +664,58 @@ export function UsersRolesView({
       {/* VOLET 2 : ATTRIBUTION DES PROFILS */}
       {subTab === 'profiles' && (
         <div className="space-y-4">
+          {configuredApartments.length === 0 ? (
+            <div
+              role="alert"
+              className="rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700/80 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-control"
+            >
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-5 h-5 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                <p className="text-xs sm:text-sm font-medium text-amber-950 dark:text-amber-100">
+                  {apartments.length === 0
+                    ? t('noResidenceLotsNotice')
+                    : t('noConfiguredLotsTeamNotice')}
+                </p>
+              </div>
+              {onGoToApartments && (
+                <button
+                  type="button"
+                  onClick={onGoToApartments}
+                  className="min-h-[40px] px-4 rounded-xl bg-amber-900 dark:bg-amber-600 text-white text-xs font-bold hover:bg-amber-800 dark:hover:bg-amber-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  {t('goToApartmentsBtn')}
+                </button>
+              )}
+            </div>
+          ) : (
+            unconfiguredApartments.length > 0 &&
+            isSuperAdmin && (
+              <div className="rounded-2xl bg-amber-50/80 dark:bg-amber-950/35 border border-amber-200 dark:border-amber-800/70 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs text-amber-900 dark:text-amber-200">
+                <div className="flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <span>
+                    {t('partialConfiguredLotsNotice')
+                      .replace('{configured}', String(configuredApartments.length))
+                      .replace('{total}', String(apartments.length))
+                      .replace('{unconfigured}', String(unconfiguredApartments.length))}
+                  </span>
+                </div>
+                {onGoToApartments && (
+                  <button
+                    type="button"
+                    onClick={onGoToApartments}
+                    className="min-h-[34px] px-3 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-200 font-semibold hover:bg-amber-100/60 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    {t('goToApartmentsBtn')}
+                  </button>
+                )}
+              </div>
+            )
+          )}
+
           {showAssignPanel && isSuperAdmin && (
             <form
+              noValidate
               onSubmit={handleAssignApartmentRole}
               className="bg-white dark:bg-slate-900 rounded-2xl shadow-elevated-table border border-slate-200/80 dark:border-slate-800 overflow-hidden"
             >
@@ -606,7 +730,10 @@ export function UsersRolesView({
                 </div>
                 <button
                   type="button"
-                  onClick={() => setShowAssignPanel(false)}
+                  onClick={() => {
+                    setShowAssignPanel(false);
+                    setAssignFormError(null);
+                  }}
                   className="text-sky-100 hover:text-white cursor-pointer"
                   aria-label={t('close')}
                 >
@@ -616,8 +743,27 @@ export function UsersRolesView({
 
               <div className="p-5 space-y-4">
                 {configuredApartments.length === 0 && (
-                  <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/70 text-xs text-amber-900 dark:text-amber-200">
-                    {t('configureAptFirstNotice')}
+                  <div
+                    role="alert"
+                    className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/70 text-xs text-amber-950 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                      <span>
+                        {apartments.length === 0
+                          ? t('noResidenceLotsNotice')
+                          : t('configureAptFirstNotice')}
+                      </span>
+                    </div>
+                    {onGoToApartments && (
+                      <button
+                        type="button"
+                        onClick={onGoToApartments}
+                        className="min-h-[34px] px-3 rounded-lg bg-amber-900 dark:bg-amber-600 text-white text-xs font-semibold hover:bg-amber-800 dark:hover:bg-amber-500 cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        {t('goToApartmentsBtn')}
+                      </button>
+                    )}
                   </div>
                 )}
 
@@ -627,13 +773,14 @@ export function UsersRolesView({
                       {t('aptInListLabel')}
                     </label>
                     <select
-                      required
-                      disabled={configuredApartments.length === 0}
+                      disabled={sortedApartments.length === 0}
                       value={assignAptId}
                       onChange={(e) => {
                         const nextId = e.target.value;
                         setAssignAptId(nextId);
-                        const nextApt = configuredApartments.find(
+                        setAssignFormError(null);
+                        setError(null);
+                        const nextApt = sortedApartments.find(
                           (a) => String(a.id) === nextId
                         );
                         if (nextApt && getDelegateBlocForRole(assignRole) !== null) {
@@ -643,25 +790,40 @@ export function UsersRolesView({
                       className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 font-mono-tabular shadow-control disabled:bg-slate-100 dark:disabled:bg-slate-800/50 focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                     >
                       <option value="">
-                        {configuredApartments.length === 0
+                        {sortedApartments.length === 0
                           ? t('noConfiguredAptOption')
-                          : t('chooseApt')}
+                          : configuredApartments.length === 0
+                            ? `${t('noConfiguredAptOption')} (${unconfiguredApartments.length})`
+                            : t('chooseApt')}
                       </option>
-                      {configuredApartments.map((a) => {
-                        const existingUser = usersList.find(
-                          (u) => u.role !== 'super_admin' && u.apartmentId === a.id
-                        );
-                        const roleTag =
-                          existingUser && existingUser.role !== 'occupant'
-                            ? ` · ${trRole(existingUser.role)}`
-                            : '';
-                        return (
-                          <option key={a.id} value={a.id}>
-                            {t('apptPrefix')} {a.numero} ({t('colBloc')} {a.bloc}) — {a.occupantNom}
-                            {roleTag}
-                          </option>
-                        );
-                      })}
+                      {configuredApartments.length > 0 && (
+                        <optgroup label={t('eligibleLotsGroup')}>
+                          {configuredApartments.map((a) => {
+                            const existingUser = usersList.find(
+                              (u) => u.role !== 'super_admin' && u.apartmentId === a.id
+                            );
+                            const roleTag =
+                              existingUser && existingUser.role !== 'occupant'
+                                ? ` · ${trRole(existingUser.role)}`
+                                : '';
+                            return (
+                              <option key={a.id} value={a.id}>
+                                {t('apptPrefix')} {a.numero} ({t('colBloc')} {a.bloc}) — {a.occupantNom}
+                                {roleTag}
+                              </option>
+                            );
+                          })}
+                        </optgroup>
+                      )}
+                      {unconfiguredApartments.length > 0 && (
+                        <optgroup label={t('incompleteLotsGroup')}>
+                          {unconfiguredApartments.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {t('apptPrefix')} {a.numero} ({t('colBloc')} {a.bloc}) — {t('unconfiguredAptTag')}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
                     </select>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
                       {selectedAssignApt
@@ -676,15 +838,16 @@ export function UsersRolesView({
                     </label>
                     <select
                       value={effectiveAssignRole}
-                      disabled={configuredApartments.length === 0}
-                      onChange={(e) =>
-                        setAssignRole(e.target.value as StaffCreatableRole)
-                      }
+                      disabled={sortedApartments.length === 0}
+                      onChange={(e) => {
+                        setAssignRole(e.target.value as StaffCreatableRole);
+                        setAssignFormError(null);
+                      }}
                       className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 shadow-control disabled:bg-slate-100 dark:disabled:bg-slate-800/50 focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                     >
                       {assignRoleOptions.map((r) => (
                         <option key={r} value={r}>
-                          {!selectedAssignApt && getDelegateBlocForRole(r)
+                          {!selectedAssignAnyApt && getDelegateBlocForRole(r)
                             ? t('delegateAutoOption')
                             : trRole(r)}
                         </option>
@@ -696,19 +859,58 @@ export function UsersRolesView({
                   </div>
                 </div>
 
+                {selectedAssignUnconfiguredApt && (
+                  <div
+                    role="alert"
+                    className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/70 text-xs text-rose-900 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+                  >
+                    <div className="flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 text-rose-700 dark:text-rose-400 shrink-0 mt-0.5" />
+                      <span>
+                        {t('errAptNotConfigured')
+                          .replace('{num}', selectedAssignUnconfiguredApt.numero)
+                          .replace('{bloc}', selectedAssignUnconfiguredApt.bloc)}
+                      </span>
+                    </div>
+                    {onEditApartment && (
+                      <button
+                        type="button"
+                        onClick={() => onEditApartment(selectedAssignUnconfiguredApt)}
+                        className="min-h-[36px] px-3.5 rounded-lg bg-rose-700 dark:bg-rose-600 text-white text-xs font-bold hover:bg-rose-800 dark:hover:bg-rose-500 cursor-pointer whitespace-nowrap shrink-0"
+                      >
+                        {t('completeAptBtn').replace(
+                          '{num}',
+                          selectedAssignUnconfiguredApt.numero
+                        )}
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                {assignFormError && !selectedAssignUnconfiguredApt && (
+                  <div
+                    role="alert"
+                    className="p-3.5 rounded-xl bg-red-50 dark:bg-rose-950/45 border border-red-200 dark:border-rose-800/70 text-xs text-red-900 dark:text-rose-200 flex items-start gap-2"
+                  >
+                    <AlertTriangle className="w-4 h-4 text-red-700 dark:text-rose-400 shrink-0 mt-0.5" />
+                    <span>{assignFormError}</span>
+                  </div>
+                )}
+
                 <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                   <button
                     type="button"
-                    onClick={() => setShowAssignPanel(false)}
+                    onClick={() => {
+                      setShowAssignPanel(false);
+                      setAssignFormError(null);
+                    }}
                     className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
                   >
                     {t('cancel')}
                   </button>
                   <button
                     type="submit"
-                    disabled={
-                      assigning || !assignAptId || configuredApartments.length === 0
-                    }
+                    disabled={assigning}
                     className="min-h-[42px] px-5 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-bold hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
                   >
                     {assigning ? t('assigningBtn') : t('assignThisProfileBtn')}
@@ -799,31 +1001,38 @@ export function UsersRolesView({
                         </div>
                       )}
 
-                      <select
-                        value={linkedConfiguredApt ? linkedConfiguredApt.id : ''}
-                        disabled={
-                          savingId === u.id || configuredApartments.length === 0
-                        }
-                        onChange={(e) =>
-                          handleUpdateUser(u.id, {
-                            apartmentId: e.target.value
-                              ? Number(e.target.value)
-                              : null,
-                          })
-                        }
-                        className="min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 font-mono-tabular disabled:bg-slate-100 dark:disabled:bg-slate-800/50"
-                      >
-                        <option value="">
-                          {configuredApartments.length === 0
-                            ? t('noConfiguredAptOption')
-                            : t('none')}
-                        </option>
-                        {configuredApartments.map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {t('apptPrefix')} {a.numero} · {t('colBloc')} {a.bloc} — {a.occupantNom}
+                      <div>
+                        <select
+                          value={linkedConfiguredApt ? linkedConfiguredApt.id : ''}
+                          disabled={
+                            savingId === u.id || configuredApartments.length === 0
+                          }
+                          onChange={(e) =>
+                            handleUpdateUser(u.id, {
+                              apartmentId: e.target.value
+                                ? Number(e.target.value)
+                                : null,
+                            })
+                          }
+                          className="w-full min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 font-mono-tabular disabled:bg-slate-100 dark:disabled:bg-slate-800/50"
+                        >
+                          <option value="">
+                            {configuredApartments.length === 0
+                              ? t('noConfiguredAptOption')
+                              : t('none')}
                           </option>
-                        ))}
-                      </select>
+                          {configuredApartments.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {t('apptPrefix')} {a.numero} · {t('colBloc')} {a.bloc} — {a.occupantNom}
+                            </option>
+                          ))}
+                        </select>
+                        {(configuredApartments.length === 0 || (linkedApt && !linkedConfiguredApt)) && (
+                          <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-1">
+                            {t('incompleteLotBadge')}
+                          </p>
+                        )}
+                      </div>
                     </div>
                   ) : (
                     <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -948,7 +1157,7 @@ export function UsersRolesView({
                                   </option>
                                 ))}
                               </select>
-                              {linkedApt && !linkedConfiguredApt && (
+                              {(configuredApartments.length === 0 || (linkedApt && !linkedConfiguredApt)) && (
                                 <p className="text-[11px] text-amber-700 dark:text-amber-400">
                                   {t('incompleteLotBadge')}
                                 </p>
@@ -1175,6 +1384,14 @@ export function UsersRolesView({
                                   >
                                     {u.isActive ? t('active') : t('suspended')}
                                   </button>
+                                ) : apt && onEditApartment ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onEditApartment(apt)}
+                                    className="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline cursor-pointer"
+                                  >
+                                    {t('completeAptBtn').replace('{num}', apt.numero)}
+                                  </button>
                                 ) : (
                                   <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
                                     {t('inactiveAccount')}
@@ -1239,6 +1456,27 @@ export function UsersRolesView({
                 </div>
 
                 <div className="p-4 sm:p-5 space-y-4">
+                  {configuredOccupantUsers.length === 0 && (
+                    <div
+                      role="alert"
+                      className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/70 text-xs text-amber-950 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5"
+                    >
+                      <div className="flex items-start gap-2">
+                        <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
+                        <span>{t('noConfiguredPwdNotice')}</span>
+                      </div>
+                      {onGoToApartments && (
+                        <button
+                          type="button"
+                          onClick={onGoToApartments}
+                          className="min-h-[34px] px-3 rounded-lg bg-amber-900 dark:bg-amber-600 text-white text-xs font-semibold hover:bg-amber-800 dark:hover:bg-amber-500 cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          {t('goToApartmentsBtn')}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   <div className="grid sm:grid-cols-2 gap-3 items-end">
                     <div>
                       <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">

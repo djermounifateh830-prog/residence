@@ -614,6 +614,16 @@ export default function App() {
               rolePermissions={rolePermissions}
               onChanged={() => loadResidenceData(authCred)}
               onOpenOwnPasswordModal={() => setShowPasswordModal(true)}
+              onGoToApartments={() => {
+                setActiveTab('apartments');
+                if (apartments.length === 0 && myPermissions.canEditApartments) {
+                  setShowAddModal(true);
+                }
+              }}
+              onEditApartment={(apt) => {
+                setActiveTab('apartments');
+                setSelectedApartment(apt);
+              }}
             />
           )}
 

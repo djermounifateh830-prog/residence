@@ -378,6 +378,25 @@ const TRANSLATIONS = {
     delegateAutoOption: 'Délégué de bloc',
     configuredLotsOnlyHint:
       'Seuls les lots avec nom et téléphone renseignés peuvent être rattachés.',
+    noResidenceLotsNotice:
+      'Aucun appartement n’est encore créé dans la résidence. Ajoutez et renseignez d’abord au moins un appartement avant de constituer l’équipe.',
+    noConfiguredLotsTeamNotice:
+      'Aucun appartement n’est encore renseigné (nom du propriétaire et téléphone obligatoires). Renseignez d’abord un appartement dans « Appartements » avant de saisir l’équipe ou d’attribuer un profil.',
+    partialConfiguredLotsNotice:
+      'Lots renseignés : {configured}/{total} · Les {unconfigured} lots sans nom et téléphone ne peuvent pas encore recevoir de profil d’équipe.',
+    goToApartmentsBtn: 'Renseigner un appartement',
+    completeAptBtn: 'Renseigner l’Appt {num}',
+    unconfiguredAptTag: 'Non renseigné (Nom & Tél requis)',
+    eligibleLotsGroup: 'Appartements renseignés (éligibles)',
+    incompleteLotsGroup: 'Appartements non renseignés (Nom & Tél requis)',
+    errNoConfiguredApt:
+      'Impossible d’attribuer un profil : aucun appartement n’est encore renseigné (nom du propriétaire et téléphone obligatoires).',
+    errChooseAptFirst:
+      'Veuillez d’abord sélectionner un appartement renseigné dans la liste.',
+    errAptNotConfigured:
+      'Impossible d’attribuer ce profil : l’appartement N° {num} (Bloc {bloc}) n’est pas renseigné. Saisissez d’abord le nom du propriétaire et le téléphone.',
+    noConfiguredPwdNotice:
+      'Aucun appartement n’est encore renseigné (nom et téléphone requis). Renseignez un lot dans Appartements pour activer et gérer son mot de passe.',
 
     // AuditLogView
     loadingAudit: 'Chargement du journal...',
@@ -855,6 +874,25 @@ const TRANSLATIONS = {
     delegateAutoOption: 'مندوب العمارة',
     configuredLotsOnlyHint:
       'يمكن ربط الشقق التي تم إدخال اسم المالك وهاتفها فقط.',
+    noResidenceLotsNotice:
+      'لم يتم إنشاء أي شقة في الإقامة بعد. أضف شقة وأدخل بياناتها أولاً قبل تشكيل الفريق.',
+    noConfiguredLotsTeamNotice:
+      'لا توجد أي شقة مهيأة بعد (اسم المالك ورقم الهاتف مطلوبان). أدخل بيانات الشقة أولاً في قسم «الشقق» قبل إدخال الفريق أو تعيين أي صفة.',
+    partialConfiguredLotsNotice:
+      'الشقق المهيأة: {configured}/{total} · الشقق الـ {unconfigured} التي لا تحتوي على الاسم والهاتف لا يمكن منحها صفة فريق بعد.',
+    goToApartmentsBtn: 'إدخال بيانات شقة',
+    completeAptBtn: 'إكمال الشقة {num}',
+    unconfiguredAptTag: 'غير مهيأة (الاسم والهاتف مطلوبان)',
+    eligibleLotsGroup: 'الشقق المهيأة (المؤهلة)',
+    incompleteLotsGroup: 'الشقق غير المهيأة (الاسم والهاتف مطلوبان)',
+    errNoConfiguredApt:
+      'تعذر تعيين الصفة: لا توجد أي شقة مهيأة بعد (اسم المالك ورقم الهاتف مطلوبان).',
+    errChooseAptFirst:
+      'يرجى أولاً اختيار شقة مهيأة من القائمة.',
+    errAptNotConfigured:
+      'تعذر تعيين الصفة: الشقة رقم {num} (العمارة {bloc}) غير مهيأة. أدخل أولاً اسم المالك ورقم الهاتف.',
+    noConfiguredPwdNotice:
+      'لا توجد أي شقة مهيأة بعد (الاسم والهاتف مطلوبان). أدخل بيانات الشقة في قسم الشقق لتفعيل وإدارة كلمة مرورها.',
 
     // AuditLogView
     loadingAudit: 'جاري تحميل السجل...',
@@ -1329,6 +1367,25 @@ const TRANSLATIONS = {
     delegateAutoOption: 'Block delegate',
     configuredLotsOnlyHint:
       'Only lots with owner name and phone entered can be linked.',
+    noResidenceLotsNotice:
+      'No apartment has been created in the residence yet. Add and complete at least one apartment before setting up the team.',
+    noConfiguredLotsTeamNotice:
+      'No apartment has owner details filled in yet (owner name and phone required). Complete an apartment in "Apartments" first before setting up the team or assigning a role.',
+    partialConfiguredLotsNotice:
+      'Configured lots: {configured}/{total} · The {unconfigured} lots missing owner name and phone cannot receive a team role yet.',
+    goToApartmentsBtn: 'Fill in an apartment',
+    completeAptBtn: 'Complete Appt {num}',
+    unconfiguredAptTag: 'Not filled in (Name & Phone required)',
+    eligibleLotsGroup: 'Configured apartments (eligible)',
+    incompleteLotsGroup: 'Unconfigured apartments (Name & Phone required)',
+    errNoConfiguredApt:
+      'Cannot assign role: no apartment has owner name and phone filled in yet.',
+    errChooseAptFirst:
+      'Please select a configured apartment from the list first.',
+    errAptNotConfigured:
+      'Cannot assign role: Apartment No. {num} (Block {bloc}) is not filled in. Enter the owner name and phone first.',
+    noConfiguredPwdNotice:
+      'No apartment is configured yet (name and phone required). Complete a lot in Apartments to enable and manage its password.',
 
     // AuditLogView
     loadingAudit: 'Loading activity log...',
