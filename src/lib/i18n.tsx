@@ -26,6 +26,10 @@ const TRANSLATIONS = {
     signOut: 'Déconnexion',
     checkingSession: 'Vérification de la session...',
     loadingResidence: 'Impossible de charger les données de la résidence.',
+    themeMenuLabel: 'Apparence',
+    themeDark: 'Sombre',
+    themeLight: 'Clair',
+    themeSystem: 'Système',
 
     // Navigation & Titres
     navAppartsFull: 'Appartements',
@@ -39,7 +43,7 @@ const TRANSLATIONS = {
     titleTreasury: 'Caisse & Trésorerie',
     titleTeam: 'Équipe & Droits',
     titleJournal: 'Journal',
-    addLotBtn: '+ Lot',
+    addLotBtn: 'Lot',
     blocsBtn: 'Blocs',
     mustChangePwdBanner:
       'Mot de passe initial actif. Changez-le pour sécuriser votre accès.',
@@ -80,6 +84,8 @@ const TRANSLATIONS = {
       'Super Admin / Responsables : connectez-vous avec votre numéro de téléphone et votre mot de passe.',
     connectBtn: 'Se connecter',
     connectingBtn: 'Connexion...',
+    stayConnectedLabel: 'Rester connecté sur cet appareil',
+    stayConnectedHint: '30 jours — ne redemande pas le compte',
     mutualControl: 'Contrôle mutuel',
     protectedAccess: 'Accès protégé',
     googleLoginOpt: 'Connexion Google (optionnel)',
@@ -144,6 +150,9 @@ const TRANSLATIONS = {
     myLot: 'Mon lot',
     marker: 'Marqueur',
     apptPrefix: 'Appt',
+    filtersBtn: 'Filtres',
+    hideFiltersBtn: 'Masquer filtres',
+    ownerToEnterShort: 'Propriétaire à saisir',
 
     // ApartmentDrawer
     lotLabel: 'Lot',
@@ -358,6 +367,17 @@ const TRANSLATIONS = {
     stateHeader: 'État',
     personalLotProtected: 'Lot personnel protégé contre l’auto-validation',
     currencyDa: 'DA',
+    autoBlocLocked: 'automatique',
+    incompleteLotBadge: 'Fiche incomplète (Nom & Tél requis)',
+    inactiveAccount: 'Inactif',
+    configureAptFirstNotice:
+      'Renseignez d’abord le nom du propriétaire et le téléphone d’au moins un appartement dans l’onglet Appartements avant d’attribuer un profil ou un accès.',
+    noConfiguredAptOption: 'Aucun lot configuré',
+    colRoleScope: 'Profil & périmètre',
+    colLinkedLot: 'Lot rattaché',
+    delegateAutoOption: 'Délégué de bloc',
+    configuredLotsOnlyHint:
+      'Seuls les lots avec nom et téléphone renseignés peuvent être rattachés.',
 
     // AuditLogView
     loadingAudit: 'Chargement du journal...',
@@ -484,6 +504,10 @@ const TRANSLATIONS = {
     signOut: 'خروج',
     checkingSession: 'جاري التحقق من الجلسة...',
     loadingResidence: 'تعذر تحميل بيانات الإقامة.',
+    themeMenuLabel: 'المظهر',
+    themeDark: 'داكن',
+    themeLight: 'فاتح',
+    themeSystem: 'النظام',
 
     // Navigation & Titres
     navAppartsFull: 'الشقق',
@@ -497,7 +521,7 @@ const TRANSLATIONS = {
     titleTreasury: 'الصندوق والخزينة',
     titleTeam: 'الفريق والصلاحيات',
     titleJournal: 'السجل',
-    addLotBtn: '+ شقة',
+    addLotBtn: 'شقة',
     blocsBtn: 'العمارات',
     mustChangePwdBanner:
       'كلمة المرور الأولية مفعلة. يُرجى تغييرها لتأمين حسابك.',
@@ -538,6 +562,8 @@ const TRANSLATIONS = {
       'المشرف العام / المسؤولون: سجّلوا الدخول برقم الهاتف وكلمة المرور.',
     connectBtn: 'تسجيل الدخول',
     connectingBtn: 'جاري الدخول...',
+    stayConnectedLabel: 'البقاء متصلاً على هذا الجهاز',
+    stayConnectedHint: '30 يوماً — دون إعادة إدخال الحساب',
     mutualControl: 'رقابة متبادلة',
     protectedAccess: 'دخول محمي',
     googleLoginOpt: 'الدخول عبر Google (اختياري)',
@@ -602,6 +628,9 @@ const TRANSLATIONS = {
     myLot: 'شقتي',
     marker: 'العداد',
     apptPrefix: 'شقة',
+    filtersBtn: 'فلاتر',
+    hideFiltersBtn: 'إخفاء الفلاتر',
+    ownerToEnterShort: 'اسم المالك مطلوب',
 
     // ApartmentDrawer
     lotLabel: 'شقة',
@@ -815,6 +844,17 @@ const TRANSLATIONS = {
     stateHeader: 'الحالة',
     personalLotProtected: 'شقة شخصية محمية من التأكيد الذاتي',
     currencyDa: 'دج',
+    autoBlocLocked: 'تلقائي',
+    incompleteLotBadge: 'ملف غير مكتمل (الاسم والهاتف مطلوبان)',
+    inactiveAccount: 'غير نشط',
+    configureAptFirstNotice:
+      'أدخل أولاً اسم المالك ورقم الهاتف لشقة واحدة على الأقل في تبويب الشقق قبل تعيين صفة أو تفعيل الدخول.',
+    noConfiguredAptOption: 'لا توجد شقة مهيأة',
+    colRoleScope: 'الصفة والنطاق',
+    colLinkedLot: 'الشقة المرتبطة',
+    delegateAutoOption: 'مندوب العمارة',
+    configuredLotsOnlyHint:
+      'يمكن ربط الشقق التي تم إدخال اسم المالك وهاتفها فقط.',
 
     // AuditLogView
     loadingAudit: 'جاري تحميل السجل...',
@@ -937,6 +977,10 @@ const TRANSLATIONS = {
     signOut: 'Sign out',
     checkingSession: 'Checking session...',
     loadingResidence: 'Unable to load residence data.',
+    themeMenuLabel: 'Appearance',
+    themeDark: 'Dark',
+    themeLight: 'Light',
+    themeSystem: 'System',
 
     // Navigation & Titres
     navAppartsFull: 'Apartments',
@@ -950,7 +994,7 @@ const TRANSLATIONS = {
     titleTreasury: 'Cash & Treasury',
     titleTeam: 'Team & Permissions',
     titleJournal: 'Activity Log',
-    addLotBtn: '+ Lot',
+    addLotBtn: 'Lot',
     blocsBtn: 'Blocks',
     mustChangePwdBanner:
       'Initial password is active. Change it to secure your account.',
@@ -991,6 +1035,8 @@ const TRANSLATIONS = {
       'Super Admin / Staff: sign in with your phone number and password.',
     connectBtn: 'Sign in',
     connectingBtn: 'Signing in...',
+    stayConnectedLabel: 'Keep me signed in on this device',
+    stayConnectedHint: '30 days — no need to re-enter your account',
     mutualControl: 'Mutual control',
     protectedAccess: 'Protected access',
     googleLoginOpt: 'Google Sign-In (optional)',
@@ -1055,6 +1101,9 @@ const TRANSLATIONS = {
     myLot: 'My lot',
     marker: 'Meter',
     apptPrefix: 'Apt',
+    filtersBtn: 'Filters',
+    hideFiltersBtn: 'Hide filters',
+    ownerToEnterShort: 'Owner name needed',
 
     // ApartmentDrawer
     lotLabel: 'Lot',
@@ -1269,6 +1318,17 @@ const TRANSLATIONS = {
     stateHeader: 'Status',
     personalLotProtected: 'Personal lot protected from self-approval',
     currencyDa: 'DA',
+    autoBlocLocked: 'automatic',
+    incompleteLotBadge: 'Incomplete record (Name & Phone required)',
+    inactiveAccount: 'Inactive',
+    configureAptFirstNotice:
+      'First enter the owner name and phone number of at least one apartment in the Apartments tab before assigning a role or access.',
+    noConfiguredAptOption: 'No configured lot',
+    colRoleScope: 'Role & scope',
+    colLinkedLot: 'Linked lot',
+    delegateAutoOption: 'Block delegate',
+    configuredLotsOnlyHint:
+      'Only lots with owner name and phone entered can be linked.',
 
     // AuditLogView
     loadingAudit: 'Loading activity log...',
@@ -1636,7 +1696,7 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
     <div
       role="group"
       aria-label="Choix de la langue"
-      className="inline-flex items-center p-0.5 bg-slate-100 border border-slate-200/80 rounded-xl shrink-0"
+      className="inline-flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 rounded-xl shrink-0"
     >
       {options.map((opt) => {
         const active = lang === opt.code;
@@ -1646,11 +1706,11 @@ export function LanguageSwitcher({ compact = false }: { compact?: boolean }) {
             type="button"
             onClick={() => setLang(opt.code)}
             className={`min-h-[30px] ${
-              compact ? 'px-2 text-[11px]' : 'px-2.5 text-xs'
+              compact ? 'px-1.5 sm:px-2 text-[11px]' : 'px-2.5 text-xs'
             } font-semibold rounded-lg transition-all cursor-pointer whitespace-nowrap ${
               active
-                ? 'bg-[#16324F] text-white shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
+                ? 'bg-[#16324F] dark:bg-blue-600 text-white shadow-sm'
+                : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
             {opt.label}

@@ -16,8 +16,15 @@ export interface BlocRange {
 export const DEFAULT_BLOC_RANGES: BlocRange[] = [
   { bloc: 'A', count: 11, start: 29, end: 39 },
   { bloc: 'B', count: 12, start: 40, end: 51 },
-  { bloc: 'C', count: 12, start: 52, end: 63 },
+  { bloc: 'C', count: 13, start: 52, end: 64 },
 ];
+
+export function isApartmentConfigured(apt: {
+  occupantNom?: string | null;
+  telephone?: string | null;
+}): boolean {
+  return Boolean(apt.occupantNom?.trim() && apt.telephone?.trim());
+}
 
 /**
  * Calcule les plages actuelles de numérotation par bloc à partir de la liste des appartements.

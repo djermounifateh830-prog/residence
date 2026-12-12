@@ -10,13 +10,14 @@ import {
   Wallet,
 } from 'lucide-react';
 import { auth } from './lib/firebase';
-import { AuthCredential, apiRequest } from './lib/api';
+import { ApiError, AuthCredential, apiRequest, publicPost } from './lib/api';
 import { deriveBlocRanges } from './lib/residence';
 import {
   DEFAULT_ROLE_PERMISSIONS,
   getDefaultPermissionsForRole,
 } from './lib/permissions';
 import { LanguageSwitcher, useI18n } from './lib/i18n';
+import { ThemeSwitcher } from './lib/theme';
 import {
   Apartment,
   ApartmentQuarterReadingItem,
@@ -45,7 +46,9 @@ export default function App() {
   const { t, trRole } = useI18n();
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+  const [firebaseReady, setFirebaseReady] = useState(false);
+  const [sessionReady, setSessionReady] = useState(false);
+  const authReady = firebaseReady && sessionReady;
 
   const [currentUser, setCurrentUser] = useState<AppUser | null>(null);
   const [rolePermissions, setRolePermissions] = useState<RolePermissionsMap>(
@@ -87,9 +90,34 @@ export default function App() {
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (user) => {
       setFirebaseUser(user);
-      setAuthReady(true);
+      setFirebaseReady(true);
     });
     return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/auth/session', {
+      credentials: 'include',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    })
+      .then((res) => (res.ok ? res.json() : { authenticated: false }))
+      .then((data: { authenticated?: boolean; token?: string; user?: AppUser }) => {
+        if (!active) return;
+        if (data.authenticated && data.token && data.user) {
+          setSessionToken(data.token);
+          setCurrentUser(data.user);
+        }
+      })
+      .catch(() => {
+        // pas de session persistée
+      })
+      .finally(() => {
+        if (active) setSessionReady(true);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const authCred: AuthCredential | null = useMemo(() => {
@@ -162,6 +190,11 @@ export default function App() {
         setTreasury(null);
       }
     } catch (err: unknown) {
+      if (err instanceof ApiError && err.status === 401 && cred.type === 'session') {
+        setSessionToken(null);
+        setCurrentUser(null);
+        return;
+      }
       setError(
         err instanceof Error
           ? err.message
@@ -231,6 +264,11 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    try {
+      await publicPost('/api/auth/logout', {});
+    } catch {
+      // ignorer erreur réseau lors de la déconnexion
+    }
     setSessionToken(null);
     setCurrentUser(null);
     setApartments([]);
@@ -295,16 +333,16 @@ export default function App() {
   }, [canViewTreasuryTab, canAccessAdminTabs, canViewJournalTab, t]);
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#F4F6F9] text-slate-900 flex flex-col">
-      {/* Top Bar : sobre et compacte pour téléphone et desktop */}
-      <header className="sticky top-0 z-30 h-14 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-[#EEF2F6] dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col">
+      {/* Top Bar : compacte pour téléphone, 3 zones claires sur desktop */}
+      <header className="sticky top-0 z-30 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-8">
         <a
           href="/"
           onClick={(e) => {
             e.preventDefault();
             setActiveTab('apartments');
           }}
-          className="text-sm sm:text-lg font-bold tracking-tight text-[#16324F] whitespace-nowrap shrink-0 truncate"
+          className="min-w-0 text-sm sm:text-lg font-bold tracking-tight text-[#0F2942] dark:text-slate-100 whitespace-nowrap truncate"
         >
           {t('appName')}
         </a>
@@ -316,8 +354,8 @@ export default function App() {
               onClick={() => setActiveTab('apartments')}
               className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'apartments'
-                  ? 'border-[#16324F] text-[#16324F] font-semibold'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
+                  ? 'border-blue-700 dark:border-blue-400 text-[#0F2942] dark:text-white font-bold'
+                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F2942] dark:hover:text-slate-100'
               }`}
             >
               {t('navAppartsFull')}
@@ -327,8 +365,8 @@ export default function App() {
               onClick={() => setActiveTab('sources')}
               className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'sources'
-                  ? 'border-[#16324F] text-[#16324F] font-semibold'
-                  : 'border-transparent text-slate-600 hover:text-slate-900'
+                  ? 'border-blue-700 dark:border-blue-400 text-[#0F2942] dark:text-white font-bold'
+                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F2942] dark:hover:text-slate-100'
               }`}
             >
               {t('navSourcesFull')}
@@ -339,8 +377,8 @@ export default function App() {
                 onClick={() => setActiveTab('treasury')}
                 className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'treasury'
-                    ? 'border-[#16324F] text-[#16324F] font-semibold'
-                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                    ? 'border-blue-700 dark:border-blue-400 text-[#0F2942] dark:text-white font-bold'
+                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F2942] dark:hover:text-slate-100'
                 }`}
               >
                 {t('navTreasury')}
@@ -352,8 +390,8 @@ export default function App() {
                 onClick={() => setActiveTab('users')}
                 className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'users'
-                    ? 'border-[#16324F] text-[#16324F] font-semibold'
-                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                    ? 'border-blue-700 dark:border-blue-400 text-[#0F2942] dark:text-white font-bold'
+                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F2942] dark:hover:text-slate-100'
                 }`}
               >
                 {t('navTeam')}
@@ -365,8 +403,8 @@ export default function App() {
                 onClick={() => setActiveTab('audit')}
                 className={`py-1.5 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === 'audit'
-                    ? 'border-[#16324F] text-[#16324F] font-semibold'
-                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                    ? 'border-blue-700 dark:border-blue-400 text-[#0F2942] dark:text-white font-bold'
+                    : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-[#0F2942] dark:hover:text-slate-100'
                 }`}
               >
                 {t('navJournal')}
@@ -376,12 +414,13 @@ export default function App() {
         )}
 
         <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <ThemeSwitcher />
           <LanguageSwitcher compact />
           {authCred && (
             <button
               type="button"
               onClick={handleSignOut}
-              className="px-2.5 sm:px-3.5 py-1.5 text-xs font-medium text-slate-700 border border-slate-200 bg-white rounded-xl hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="min-h-[36px] px-2 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               {t('signOut')}
             </button>
@@ -390,7 +429,7 @@ export default function App() {
       </header>
 
       {!authReady ? (
-        <main className="flex-1 flex items-center justify-center p-8 text-sm text-slate-500">
+        <main className="flex-1 flex items-center justify-center p-8 text-sm text-slate-500 dark:text-slate-400">
           {t('checkingSession')}
         </main>
       ) : !authCred ? (
@@ -401,8 +440,8 @@ export default function App() {
         <main className="flex-1 max-w-6xl w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-6 pb-24 md:pb-10 space-y-4 sm:space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs text-slate-500 truncate">
-                <span className="font-mono-tabular font-medium text-slate-700">
+              <p className="text-xs text-slate-600 dark:text-slate-400 truncate">
+                <span className="font-mono-tabular font-semibold text-slate-800 dark:text-slate-200">
                   {currentUser?.username ||
                     currentUser?.phone ||
                     currentUser?.email}
@@ -415,7 +454,7 @@ export default function App() {
                     }`
                   : ''}
               </p>
-              <h1 className="text-xl sm:text-2xl font-bold text-[#16324F] tracking-tight mt-0.5 text-balance">
+              <h1 className="text-xl sm:text-2xl font-bold text-[#0F2942] dark:text-slate-50 tracking-tight mt-0.5 text-balance">
                 {activeTab === 'apartments'
                   ? `${t('navAppartsFull')} (${apartments.length})`
                   : activeTab === 'sources'
@@ -434,7 +473,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setShowAddModal(true)}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-xl bg-[#16324F] text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-[#1E4266] transition-colors cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-blue-700 dark:bg-blue-600 text-xs sm:text-sm font-semibold text-white shadow-sm hover:bg-blue-800 dark:hover:bg-blue-500 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap"
                   >
                     <Plus className="w-4 h-4" />
                     <span>{t('addLotBtn')}</span>
@@ -445,7 +484,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setShowBlocModal(true)}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs sm:text-sm font-medium text-slate-700 shadow-control hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold text-[#0F2942] dark:text-slate-100 shadow-control hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer whitespace-nowrap"
                   >
                     <Settings2 className="w-4 h-4" />
                     <span>{t('blocsBtn')}</span>
@@ -456,14 +495,14 @@ export default function App() {
           </div>
 
           {currentUser?.mustChangePassword && (
-            <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-              <p className="text-xs sm:text-sm text-amber-900">
+            <div className="bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/70 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <p className="text-xs sm:text-sm text-amber-900 dark:text-amber-200">
                 {t('mustChangePwdBanner')}
               </p>
               <button
                 type="button"
                 onClick={() => setShowPasswordModal(true)}
-                className="min-h-[38px] px-4 rounded-xl bg-amber-900 text-white text-xs font-semibold hover:bg-amber-800 cursor-pointer whitespace-nowrap shrink-0"
+                className="min-h-[38px] px-4 rounded-xl bg-amber-900 dark:bg-amber-600 text-white text-xs font-semibold hover:bg-amber-800 dark:hover:bg-amber-500 cursor-pointer whitespace-nowrap shrink-0"
               >
                 {t('changeMyPwd')}
               </button>
@@ -473,13 +512,13 @@ export default function App() {
           {currentUser && !superAdminExists && (
             <form
               onSubmit={handleClaimSuperAdmin}
-              className="bg-white border border-slate-200 rounded-2xl p-5 space-y-4 shadow-control"
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 space-y-4 shadow-control"
             >
               <div>
-                <h2 className="text-base font-bold text-[#16324F]">
+                <h2 className="text-base font-bold text-[#16324F] dark:text-slate-100">
                   {t('activateSuperAdminTitle')}
                 </h2>
-                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+                <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
                   {t('activateSuperAdminDesc')}
                 </p>
               </div>
@@ -490,7 +529,7 @@ export default function App() {
                   value={claimPhone}
                   onChange={(e) => setClaimPhone(e.target.value)}
                   placeholder={t('phonePlaceholder')}
-                  className="min-h-[44px] px-3 rounded-xl border border-slate-200 text-sm font-mono-tabular"
+                  className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 font-mono-tabular"
                 />
                 <input
                   type="password"
@@ -499,7 +538,7 @@ export default function App() {
                   value={claimPassword}
                   onChange={(e) => setClaimPassword(e.target.value)}
                   placeholder={t('pwdMin6Placeholder')}
-                  className="min-h-[44px] px-3 rounded-xl border border-slate-200 text-sm"
+                  className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100"
                 />
                 {installCodeRequired && (
                   <input
@@ -508,13 +547,13 @@ export default function App() {
                     value={installCodeInput}
                     onChange={(e) => setInstallCodeInput(e.target.value)}
                     placeholder={t('installCodePlaceholder')}
-                    className="min-h-[44px] px-3 rounded-xl border border-slate-200 text-sm"
+                    className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100"
                   />
                 )}
                 <button
                   type="submit"
                   disabled={claimingSuperAdmin}
-                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#16324F] text-white text-sm font-semibold hover:bg-[#1E4266] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  className="min-h-[44px] px-4 py-2 rounded-xl bg-[#16324F] dark:bg-blue-600 text-white text-sm font-semibold hover:bg-[#1E4266] dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                 >
                   {claimingSuperAdmin ? t('activating') : t('activate')}
                 </button>
@@ -525,7 +564,7 @@ export default function App() {
           {error && (
             <div
               role="alert"
-              className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm"
+              className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-sm"
             >
               {error}
             </div>
@@ -584,10 +623,10 @@ export default function App() {
         </main>
       )}
 
-      {/* Navigation mobile fixe en bas — thématique et lisible */}
+      {/* Navigation mobile fixe en bas — zone pouce haute lisibilité */}
       {authCred && currentUser && (
         <nav
-          className={`md:hidden fixed bottom-0 left-0 right-0 z-40 h-15 bg-white/95 backdrop-blur-md border-t border-slate-200/80 grid items-center ${
+          className={`md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 pb-safe bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 shadow-[0_-4px_18px_rgba(15,41,66,0.08)] dark:shadow-[0_-4px_18px_rgba(0,0,0,0.45)] grid items-center ${
             mobileTabs.length >= 5
               ? 'grid-cols-5'
               : mobileTabs.length === 4
@@ -605,12 +644,22 @@ export default function App() {
                 key={tab.key}
                 type="button"
                 onClick={() => setActiveTab(tab.key)}
-                className={`h-full flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors px-0.5 ${
-                  active ? 'text-[#16324F] font-semibold' : 'text-slate-500'
+                className={`relative h-full min-h-[44px] flex flex-col items-center justify-center gap-0.5 cursor-pointer transition-colors px-1 ${
+                  active
+                    ? 'text-blue-700 dark:text-blue-400 font-bold'
+                    : 'text-slate-600 dark:text-slate-400 font-medium hover:text-[#0F2942] dark:hover:text-slate-100'
                 }`}
               >
-                <Icon className="w-5 h-5" />
-                <span className="text-[10px] truncate max-w-full">{tab.label}</span>
+                {active && (
+                  <span
+                    aria-hidden="true"
+                    className="w-8 h-0.5 rounded-full bg-blue-700 dark:bg-blue-400 mb-0.5"
+                  />
+                )}
+                <Icon className={`w-5 h-5 ${active ? 'stroke-[2.25]' : ''}`} />
+                <span className="text-[11px] leading-tight truncate max-w-full">
+                  {tab.label}
+                </span>
               </button>
             );
           })}

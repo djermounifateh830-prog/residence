@@ -170,17 +170,17 @@ export function AddApartmentModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/50 backdrop-blur-xs overflow-hidden"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label="Saisir ou mettre à jour un appartement"
     >
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-full sm:max-w-lg max-h-[90dvh] bg-white rounded-t-3xl sm:rounded-2xl shadow-elevated-modal flex flex-col overflow-hidden animate-panel-enter"
+        className="w-full max-w-full sm:max-w-lg max-h-[90dvh] bg-white dark:bg-slate-900 dark:border dark:border-slate-800 rounded-t-3xl sm:rounded-2xl shadow-elevated-modal flex flex-col overflow-hidden animate-panel-enter"
       >
         {/* En-tête fixe */}
-        <div className="shrink-0 bg-[#16324F] px-4 sm:px-5 pt-2.5 pb-3.5 sm:py-3.5 text-white shadow-sm">
+        <div className="shrink-0 bg-[#16324F] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 sm:px-5 pt-2.5 pb-3.5 sm:py-3.5 text-white shadow-sm">
           <div className="sm:hidden w-10 h-1.5 bg-white/30 rounded-full mx-auto mb-2.5" />
           <div className="flex items-center justify-between gap-4">
             <div className="min-w-0">
@@ -204,21 +204,21 @@ export function AddApartmentModal({
         </div>
 
         {/* Corps défilant */}
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-5 py-4 space-y-3.5 bg-white">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-5 py-4 space-y-3.5 bg-white dark:bg-slate-900">
           {error && (
             <div
               role="alert"
-              className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs sm:text-sm"
+              className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-xs sm:text-sm"
             >
               {error}
             </div>
           )}
 
           {/* Zone identification */}
-          <div className="p-3.5 rounded-2xl bg-[#F4F6F9] space-y-3">
+          <div className="p-3.5 rounded-2xl bg-[#F4F6F9] dark:bg-slate-800/75 dark:border dark:border-slate-700/70 space-y-3">
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   {t('colApt')}
                 </label>
                 <input
@@ -227,18 +227,18 @@ export function AddApartmentModal({
                   value={numero}
                   onChange={(e) => handleNumeroChange(e.target.value)}
                   placeholder={numeroPlaceholder}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                   {t('colFloor')} (1–6)
                 </label>
                 <select
                   value={etage}
                   onChange={(e) => setEtage(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15"
+                  className="w-full min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-slate-100 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20"
                 >
                   {['1', '2', '3', '4', '5', '6'].map((fl) => (
                     <option key={fl} value={fl}>
@@ -249,52 +249,77 @@ export function AddApartmentModal({
               </div>
             </div>
 
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                <span className="text-xs font-semibold text-slate-700">
-                  {t('colBloc')}
-                </span>
-                <span
-                  className={`text-xs font-medium ${
-                    rangeHint.tone === 'ok'
-                      ? 'text-emerald-700'
-                      : rangeHint.tone === 'warn'
-                        ? 'text-amber-700'
-                        : 'text-slate-600'
-                  }`}
-                >
-                  {rangeHint.text}
-                </span>
-              </div>
-              <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/70 rounded-xl">
-                {(['A', 'B', 'C'] as const).map((b) => {
-                  const active = bloc === b;
-                  return (
-                    <button
-                      key={b}
-                      type="button"
-                      onClick={() => {
-                        setBloc(b);
-                        setBlocAuto(false);
-                      }}
-                      className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
-                        active
-                          ? 'bg-[#16324F] text-white shadow-sm'
-                          : 'text-slate-700 hover:text-slate-900 hover:bg-white/60'
+            {(() => {
+              const detectedBloc = detectBlocFromNumero(numero, blocRanges);
+              const detectedRange = detectedBloc
+                ? blocRanges.find((r) => r.bloc === detectedBloc) ?? null
+                : null;
+              return (
+                <div>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {t('colBloc')}
+                    </span>
+                    <span
+                      className={`text-xs font-medium ${
+                        rangeHint.tone === 'ok'
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : rangeHint.tone === 'warn'
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-slate-600 dark:text-slate-400'
                       }`}
                     >
-                      {active && <Check className="w-3.5 h-3.5 shrink-0" />}
-                      <span>{t('colBloc')} {b}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                      {rangeHint.text}
+                    </span>
+                  </div>
+                  {detectedBloc ? (
+                    <div className="min-h-[42px] px-3.5 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 flex items-center justify-between gap-2 text-xs font-semibold text-[#16324F] dark:text-emerald-200">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                        <span>
+                          {t('colBloc')} {detectedBloc}
+                        </span>
+                      </span>
+                      <span className="text-emerald-700 dark:text-emerald-300 font-medium">
+                        {t('autoBlocLocked')}
+                        {detectedRange && detectedRange.count > 0
+                          ? ` · ${detectedRange.start}–${detectedRange.end}`
+                          : ''}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-900/70 rounded-xl">
+                      {(['A', 'B', 'C'] as const).map((b) => {
+                        const active = bloc === b;
+                        return (
+                          <button
+                            key={b}
+                            type="button"
+                            onClick={() => {
+                              setBloc(b);
+                              setBlocAuto(false);
+                            }}
+                            className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
+                              active
+                                ? 'bg-[#16324F] dark:bg-blue-600 text-white shadow-sm'
+                                : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800'
+                            }`}
+                          >
+                            {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                            <span>{t('colBloc')} {b}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 {t('colOwner')}
               </label>
               <input
@@ -302,11 +327,11 @@ export function AddApartmentModal({
                 value={occupantNom}
                 onChange={(e) => setOccupantNom(e.target.value)}
                 placeholder={t('colOwner')}
-                className="w-full min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20"
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 {t('colPhone')}
               </label>
               <input
@@ -314,14 +339,14 @@ export function AddApartmentModal({
                 value={telephone}
                 onChange={(e) => setTelephone(e.target.value)}
                 placeholder="05 / 06 / 07..."
-                className="w-full min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-slate-700 mb-1">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 {t('markerSubmeter')}
               </label>
               <input
@@ -329,15 +354,15 @@ export function AddApartmentModal({
                 value={sousCompteurSerie}
                 onChange={(e) => setSousCompteurSerie(e.target.value)}
                 placeholder="402918"
-                className="w-full min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15"
+                className="w-full min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20"
               />
             </div>
 
             <div>
-              <span className="block text-xs font-semibold text-slate-700 mb-1">
+              <span className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 {t('colOcc')}
               </span>
-              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+              <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
                 {(
                   [
                     { key: 'occupe', label: t('occupied') },
@@ -352,8 +377,8 @@ export function AddApartmentModal({
                       onClick={() => setStatutOccupation(item.key)}
                       className={`min-h-[36px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                         active
-                          ? 'bg-white text-[#16324F] shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white dark:bg-slate-950 text-[#16324F] dark:text-white shadow-sm'
+                          : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {item.label}
@@ -366,18 +391,18 @@ export function AddApartmentModal({
         </div>
 
         {/* Pied de page fixe */}
-        <div className="shrink-0 px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3">
+        <div className="shrink-0 px-5 py-3.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 sm:flex-none min-h-[44px] px-5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-medium shadow-control hover:bg-slate-100 transition-colors cursor-pointer whitespace-nowrap"
+            className="flex-1 sm:flex-none min-h-[44px] px-5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium shadow-control hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer whitespace-nowrap"
           >
             {t('cancel')}
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="flex-1 sm:flex-none min-h-[44px] px-6 rounded-xl bg-[#16324F] text-white text-sm font-semibold shadow-sm hover:bg-[#1E4266] disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap"
+            className="flex-1 sm:flex-none min-h-[44px] px-6 rounded-xl bg-[#16324F] dark:bg-blue-600 text-white text-sm font-semibold shadow-sm hover:bg-[#1E4266] dark:hover:bg-blue-500 disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap"
           >
             {saving ? t('saving') : t('save')}
           </button>

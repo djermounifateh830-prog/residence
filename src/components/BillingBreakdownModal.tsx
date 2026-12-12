@@ -181,14 +181,14 @@ export function BillingBreakdownModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/55 backdrop-blur-xs overflow-hidden"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/55 dark:bg-black/70 backdrop-blur-xs overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label={t('billingDetailsTitle')}
     >
-      <div className="w-full sm:max-w-lg max-h-[92dvh] bg-white rounded-t-3xl sm:rounded-2xl shadow-elevated-modal flex flex-col overflow-hidden animate-panel-enter">
+      <div className="w-full sm:max-w-lg max-h-[92dvh] bg-white dark:bg-slate-900 dark:border dark:border-slate-800 rounded-t-3xl sm:rounded-2xl shadow-elevated-modal flex flex-col overflow-hidden animate-panel-enter">
         {/* En-tête sobre */}
-        <div className="bg-[#16324F] px-4 sm:px-5 pt-2.5 pb-4 sm:py-4 text-white shrink-0">
+        <div className="bg-[#16324F] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 sm:px-5 pt-2.5 pb-4 sm:py-4 text-white shrink-0">
           <div className="sm:hidden w-10 h-1 bg-white/30 rounded-full mx-auto mb-2.5" />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -213,30 +213,30 @@ export function BillingBreakdownModal({
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-3.5 sm:p-5 space-y-3.5 bg-[#F4F6F9]">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-3.5 sm:p-5 space-y-3.5 bg-[#F4F6F9] dark:bg-slate-950">
           {!displayQuarter ? (
-            <div className="bg-white rounded-2xl border border-slate-200/80 p-6 text-center text-sm text-slate-500">
+            <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
               {t('quarterNotOpenedYet')}
             </div>
           ) : (
             <>
               {/* Période ou bandeau mode exemple */}
               {showExample ? (
-                <div className="bg-sky-50 border border-sky-200 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#16324F]">
+                <div className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/70 rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#16324F] dark:text-sky-200">
                     {t('exampleScenarioBadge')}
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowExample(false)}
-                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] cursor-pointer"
+                    className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-xl bg-[#16324F] dark:bg-blue-600 text-white text-xs font-semibold hover:bg-[#1E4266] dark:hover:bg-blue-500 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
                     <span>{t('exampleScenarioHide')}</span>
                   </button>
                 </div>
               ) : (
-                <div className="bg-white rounded-2xl border border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-control">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2 shadow-control">
                   <div className="flex items-center gap-2">
                     {quarters.length > 1 && onSelectQuarterId ? (
                       <select
@@ -244,7 +244,7 @@ export function BillingBreakdownModal({
                         onChange={(e) =>
                           onSelectQuarterId(Number(e.target.value))
                         }
-                        className="min-h-[36px] px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-[#16324F] font-mono-tabular"
+                        className="min-h-[36px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950/70 text-xs font-bold text-[#16324F] dark:text-slate-100 font-mono-tabular"
                       >
                         {quarters.map((q) => (
                           <option key={q.id} value={q.id}>
@@ -254,7 +254,7 @@ export function BillingBreakdownModal({
                         ))}
                       </select>
                     ) : (
-                      <span className="text-sm font-bold text-[#16324F] font-mono-tabular">
+                      <span className="text-sm font-bold text-[#16324F] dark:text-slate-100 font-mono-tabular">
                         {t('quarterPrefix')}
                         {displayQuarter.trimestre} {displayQuarter.annee}
                       </span>
@@ -262,8 +262,8 @@ export function BillingBreakdownModal({
                     <span
                       className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
                         displayQuarter.statut === 'cloture'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : 'bg-sky-50 text-[#16324F] border border-sky-200'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70'
+                          : 'bg-sky-50 dark:bg-sky-950/50 text-[#16324F] dark:text-sky-300 border border-sky-200 dark:border-sky-800/70'
                       }`}
                     >
                       {displayQuarter.statut === 'cloture'
@@ -272,7 +272,7 @@ export function BillingBreakdownModal({
                     </span>
                   </div>
 
-                  <span className="text-xs font-mono-tabular text-slate-600">
+                  <span className="text-xs font-mono-tabular text-slate-600 dark:text-slate-400">
                     {displayQuarter.readingsSaisisCount}/
                     {displayQuarter.totalLots} {t('lotsUnit')}
                   </span>
@@ -280,15 +280,15 @@ export function BillingBreakdownModal({
               )}
 
               {!showExample && !hasUnitPrice && (
-                <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-950 text-xs leading-relaxed space-y-2.5">
+                <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-200 text-xs leading-relaxed space-y-2.5">
                   <div className="flex items-start gap-2.5">
-                    <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-700" />
+                    <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-400" />
                     <span>{t('noSourceBillWarning')}</span>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowExample(true)}
-                    className="w-full min-h-[38px] px-3 rounded-xl bg-white border border-amber-300 text-[#16324F] font-semibold text-xs inline-flex items-center justify-center gap-1.5 hover:bg-amber-100/50 cursor-pointer"
+                    className="w-full min-h-[38px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 text-[#16324F] dark:text-slate-100 font-semibold text-xs inline-flex items-center justify-center gap-1.5 hover:bg-amber-100/50 dark:hover:bg-slate-800 cursor-pointer"
                   >
                     <Eye className="w-3.5 h-3.5" />
                     <span>{t('exampleScenarioBtn')}</span>
@@ -297,13 +297,13 @@ export function BillingBreakdownModal({
               )}
 
               {/* ÉTAPE 1 : Chaque compteur source avec sa soustraction (Nouveau - Ancien = Conso) et sa facture, puis l'addition des deux */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 space-y-3 shadow-control">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 space-y-3 shadow-control">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#16324F]">
-                    <Zap className="w-4 h-4 text-[#16324F] shrink-0" />
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#16324F] dark:text-slate-100">
+                    <Zap className="w-4 h-4 text-[#16324F] dark:text-blue-400 shrink-0" />
                     <span>{t('step1SourcesTitle')}</span>
                   </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                     {t('step1PlainDesc')}
                   </p>
                 </div>
@@ -312,27 +312,27 @@ export function BillingBreakdownModal({
                   {displayQuarter.sources.map((src) => (
                     <div
                       key={src.slot}
-                      className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2"
+                      className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs sm:text-sm font-bold text-[#16324F]">
+                        <span className="text-xs sm:text-sm font-bold text-[#16324F] dark:text-slate-100">
                           {src.slot === 1 ? t('meter1') : t('meter2')}
                           {src.numeroCompteur ? (
-                            <span className="font-mono-tabular text-slate-500 font-normal ms-1.5">
+                            <span className="font-mono-tabular text-slate-500 dark:text-slate-400 font-normal ms-1.5">
                               (N° {src.numeroCompteur})
                             </span>
                           ) : null}
                         </span>
                         {!src.hasReading && (
-                          <span className="text-[11px] font-semibold text-amber-700">
+                          <span className="text-[11px] font-semibold text-amber-700 dark:text-amber-400">
                             {t('notEntered')}
                           </span>
                         )}
                       </div>
 
                       {/* Ligne 1 : Soustraction très claire Nouveau - Ancien = Conso */}
-                      <div className="bg-white rounded-xl p-2.5 border border-slate-200/70 space-y-1.5">
-                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <div className="bg-white dark:bg-slate-900 rounded-xl p-2.5 border border-slate-200/70 dark:border-slate-700/70 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                           <span>
                             {t('simpleNewShort')} − {t('simpleOldShort')} ={' '}
                             {t('simpleConsoShort')}
@@ -341,7 +341,7 @@ export function BillingBreakdownModal({
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <span
                             dir="ltr"
-                            className="text-xs sm:text-sm font-mono-tabular text-slate-700"
+                            className="text-xs sm:text-sm font-mono-tabular text-slate-700 dark:text-slate-300"
                           >
                             {src.hasReading ? fmtNum(src.nouveauIndex, 2) : '0'}{' '}
                             −{' '}
@@ -349,7 +349,7 @@ export function BillingBreakdownModal({
                           </span>
                           <span
                             dir="ltr"
-                            className="text-sm font-extrabold font-mono-tabular text-emerald-700"
+                            className="text-sm font-extrabold font-mono-tabular text-emerald-700 dark:text-emerald-400"
                           >
                             = {fmtNum(src.consoKwh, 2)} kWh
                           </span>
@@ -357,14 +357,14 @@ export function BillingBreakdownModal({
                       </div>
 
                       {/* Ligne 2 : Montant exact de la facture de CE compteur */}
-                      <div className="bg-white rounded-xl px-2.5 py-2 border border-slate-200/70 flex items-center justify-between gap-2">
-                        <span className="text-xs font-medium text-slate-600">
+                      <div className="bg-white dark:bg-slate-900 rounded-xl px-2.5 py-2 border border-slate-200/70 dark:border-slate-700/70 flex items-center justify-between gap-2">
+                        <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
                           {t('meterBillLabel')} (
                           {src.slot === 1 ? t('meter1') : t('meter2')})
                         </span>
                         <span
                           dir="ltr"
-                          className="text-sm font-extrabold font-mono-tabular text-[#16324F]"
+                          className="text-sm font-extrabold font-mono-tabular text-[#16324F] dark:text-slate-100"
                         >
                           {fmtNum(src.montantFacture, 2)} {da}
                         </span>
@@ -374,29 +374,29 @@ export function BillingBreakdownModal({
                 </div>
 
                 {/* Addition claire des 2 compteurs */}
-                <div className="p-3 rounded-xl bg-[#16324F]/5 border border-[#16324F]/20 space-y-2 text-xs sm:text-sm">
+                <div className="p-3 rounded-xl bg-[#16324F]/5 dark:bg-slate-800/80 border border-[#16324F]/20 dark:border-slate-700 space-y-2 text-xs sm:text-sm">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <span className="font-semibold text-slate-700">
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">
                       {t('bothMetersSumKwh')}
                     </span>
                     <span
                       dir="ltr"
-                      className="font-mono-tabular font-bold text-[#16324F]"
+                      className="font-mono-tabular font-bold text-[#16324F] dark:text-slate-100"
                     >
                       {fmtNum(src1?.consoKwh ?? 0, 2)} +{' '}
                       {fmtNum(src2?.consoKwh ?? 0, 2)} ={' '}
-                      <span className="text-emerald-700">
+                      <span className="text-emerald-700 dark:text-emerald-400">
                         {fmtNum(displayQuarter.totalSourceConsoKwh, 2)} kWh
                       </span>
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 flex-wrap pt-1.5 border-t border-[#16324F]/15">
-                    <span className="font-semibold text-slate-700">
+                  <div className="flex items-center justify-between gap-2 flex-wrap pt-1.5 border-t border-[#16324F]/15 dark:border-slate-700">
+                    <span className="font-semibold text-slate-700 dark:text-slate-300">
                       {t('bothMetersSumDa')}
                     </span>
                     <span
                       dir="ltr"
-                      className="font-mono-tabular font-extrabold text-[#16324F]"
+                      className="font-mono-tabular font-extrabold text-[#16324F] dark:text-slate-100"
                     >
                       {fmtNum(src1?.montantFacture ?? 0, 2)} +{' '}
                       {fmtNum(src2?.montantFacture ?? 0, 2)} ={' '}
@@ -407,27 +407,27 @@ export function BillingBreakdownModal({
               </div>
 
               {/* ÉTAPE 2 : Formule simple du prix de 1 kWh */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 space-y-2.5 shadow-control">
-                <div className="flex items-center gap-2 text-sm font-bold text-[#16324F]">
-                  <Calculator className="w-4 h-4 text-[#16324F] shrink-0" />
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 space-y-2.5 shadow-control">
+                <div className="flex items-center gap-2 text-sm font-bold text-[#16324F] dark:text-slate-100">
+                  <Calculator className="w-4 h-4 text-[#16324F] dark:text-blue-400 shrink-0" />
                   <span>{t('step2UnitPriceTitle')}</span>
                 </div>
 
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                   {t('formulaUnitPriceExplain')}
                 </p>
 
-                <div className="p-3 rounded-xl bg-sky-50/80 border border-sky-200/70 text-center space-y-1">
+                <div className="p-3 rounded-xl bg-sky-50/80 dark:bg-sky-950/40 border border-sky-200/70 dark:border-sky-800/60 text-center space-y-1">
                   <div
                     dir="ltr"
-                    className="text-xs sm:text-sm font-mono-tabular text-slate-700"
+                    className="text-xs sm:text-sm font-mono-tabular text-slate-700 dark:text-slate-300"
                   >
                     {fmtNum(displayQuarter.totalSourceFactureDa, 2)} {da} ÷{' '}
                     {fmtNum(displayQuarter.totalSourceConsoKwh, 2)} kWh
                   </div>
                   <div
                     dir="ltr"
-                    className="text-base sm:text-lg font-extrabold font-mono-tabular text-[#16324F]"
+                    className="text-base sm:text-lg font-extrabold font-mono-tabular text-[#16324F] dark:text-sky-200"
                   >
                     = {fmtNum(displayQuarter.prixUnitaireDa, 3)} {da} / kWh
                   </div>
@@ -435,21 +435,21 @@ export function BillingBreakdownModal({
               </div>
 
               {/* ÉTAPE 3 : Formule simple des parties communes */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-3.5 sm:p-4 space-y-2.5 shadow-control">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-3.5 sm:p-4 space-y-2.5 shadow-control">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 text-sm font-bold text-[#16324F]">
-                    <Lightbulb className="w-4 h-4 text-amber-600 shrink-0" />
+                  <div className="flex items-center gap-2 text-sm font-bold text-[#16324F] dark:text-slate-100">
+                    <Lightbulb className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                     <span>{t('step3CommonsTitle')}</span>
                   </div>
                 </div>
 
-                <p className="text-xs text-slate-600 leading-relaxed">
+                <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                   {t('formulaCommonsExplain')}
                 </p>
 
                 {showIncompleteReadingsHint && (
-                  <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-[11px] leading-relaxed">
-                    <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                  <div className="flex items-start gap-2 p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/70 text-amber-950 dark:text-amber-200 text-[11px] leading-relaxed">
+                    <AlertCircle className="w-4 h-4 text-amber-700 dark:text-amber-400 shrink-0 mt-0.5" />
                     <span>
                       {t('incompleteReadingsNotice')} (
                       <strong className="font-mono-tabular">
@@ -461,43 +461,43 @@ export function BillingBreakdownModal({
                   </div>
                 )}
 
-                <div className="space-y-2 text-xs sm:text-sm bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                <div className="space-y-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/75 rounded-xl p-3 border border-slate-200/70 dark:border-slate-700/70">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-600">
+                    <span className="text-slate-600 dark:text-slate-400">
                       {t('totalSourcesLabel')}
                     </span>
                     <span
                       dir="ltr"
-                      className="font-mono-tabular font-semibold"
+                      className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100"
                     >
                       {fmtNum(displayQuarter.totalSourceConsoKwh, 2)} kWh
                     </span>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-slate-600">
+                    <span className="text-slate-600 dark:text-slate-400">
                       − {t('subMetersSumLabel')}
                     </span>
                     <span
                       dir="ltr"
-                      className="font-mono-tabular font-semibold"
+                      className="font-mono-tabular font-semibold text-slate-900 dark:text-slate-100"
                     >
                       {fmtNum(displayQuarter.totalSousCompteursKwh, 2)} kWh
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200 font-bold text-[#16324F]">
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700 font-bold text-[#16324F] dark:text-slate-100">
                     <span>= {t('commonsConsoLabel')}</span>
                     <span dir="ltr" className="font-mono-tabular">
                       {fmtNum(displayQuarter.consoLieuxCommunsKwh, 2)} kWh
                     </span>
                   </div>
-                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 text-xs sm:text-sm">
-                    <span dir="ltr" className="font-mono-tabular text-slate-700">
+                  <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 dark:border-slate-700/70 text-xs sm:text-sm">
+                    <span dir="ltr" className="font-mono-tabular text-slate-700 dark:text-slate-300">
                       {fmtNum(displayQuarter.consoLieuxCommunsKwh, 2)} kWh ×{' '}
                       {fmtNum(displayQuarter.prixUnitaireDa, 3)} {da}
                     </span>
                     <span
                       dir="ltr"
-                      className="font-mono-tabular font-extrabold text-[#16324F]"
+                      className="font-mono-tabular font-extrabold text-[#16324F] dark:text-slate-100"
                     >
                       = {fmtNum(displayQuarter.montantLieuxCommunsDa, 2)} {da}
                     </span>
@@ -505,9 +505,9 @@ export function BillingBreakdownModal({
 
                   {/* Vérification équivalente par différence de montants */}
                   {Number(displayQuarter.prixUnitaireDa) > 0 && (
-                    <div className="pt-1.5 border-t border-slate-200/60 text-[11px] text-slate-500 space-y-0.5">
+                    <div className="pt-1.5 border-t border-slate-200/60 dark:border-slate-700/60 text-[11px] text-slate-500 dark:text-slate-400 space-y-0.5">
                       <div>{t('commonsEquivalentNote')}</div>
-                      <div dir="ltr" className="font-mono-tabular text-slate-600">
+                      <div dir="ltr" className="font-mono-tabular text-slate-600 dark:text-slate-300">
                         {fmtNum(displayQuarter.totalSourceFactureDa, 2)} {da} −{' '}
                         {fmtNum(subMetersMoneyApprox, 2)} {da} ≈{' '}
                         {fmtNum(displayQuarter.montantLieuxCommunsDa, 2)} {da}
@@ -516,12 +516,12 @@ export function BillingBreakdownModal({
                   )}
                 </div>
 
-                <div className="p-3 rounded-xl bg-amber-50/90 border border-amber-200/80 space-y-2">
+                <div className="p-3 rounded-xl bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 space-y-2">
                   {displayQuarter.tauxCommunsNonOccupe > 0 &&
                   displayQuarter.tauxCommunsNonOccupe < 100 &&
                   displayQuarter.vacantLots > 0 ? (
                     <>
-                      <p className="text-[11px] text-amber-950/90 leading-relaxed">
+                      <p className="text-[11px] text-amber-950/90 dark:text-amber-200 leading-relaxed">
                         {t('weightedPartsFormulaNote')}{' '}
                         <strong dir="ltr" className="font-mono-tabular">
                           {displayQuarter.tauxCommunsNonOccupe}%
@@ -535,7 +535,7 @@ export function BillingBreakdownModal({
                         </span>
                       </p>
                       <div className="flex items-center justify-between gap-2 text-xs sm:text-sm flex-wrap">
-                        <span className="text-amber-950 font-medium">
+                        <span className="text-amber-950 dark:text-amber-100 font-medium">
                           {t('occupiedShareLabel')} (
                           <span dir="ltr" className="font-mono-tabular">
                             {fmtNum(displayQuarter.montantLieuxCommunsDa, 2)}{' '}
@@ -545,13 +545,13 @@ export function BillingBreakdownModal({
                         </span>
                         <span
                           dir="ltr"
-                          className="font-mono-tabular font-extrabold text-amber-950 shrink-0"
+                          className="font-mono-tabular font-extrabold text-amber-950 dark:text-amber-100 shrink-0"
                         >
                           = {fmtNum(displayQuarter.partCommunsParLotDa, 2)} {da}
                         </span>
                       </div>
-                      <div className="flex items-center justify-between gap-2 text-xs sm:text-sm flex-wrap pt-1.5 border-t border-amber-200/70">
-                        <span className="text-amber-950 font-medium">
+                      <div className="flex items-center justify-between gap-2 text-xs sm:text-sm flex-wrap pt-1.5 border-t border-amber-200/70 dark:border-amber-800/60">
+                        <span className="text-amber-950 dark:text-amber-100 font-medium">
                           {t('vacantShareLabel')} (
                           <span dir="ltr" className="font-mono-tabular">
                             {displayQuarter.tauxCommunsNonOccupe}%
@@ -560,7 +560,7 @@ export function BillingBreakdownModal({
                         </span>
                         <span
                           dir="ltr"
-                          className="font-mono-tabular font-extrabold text-amber-950 shrink-0"
+                          className="font-mono-tabular font-extrabold text-amber-950 dark:text-amber-100 shrink-0"
                         >
                           = {fmtNum(displayQuarter.partCommunsNonOccupeDa, 2)}{' '}
                           {da}
@@ -570,7 +570,7 @@ export function BillingBreakdownModal({
                   ) : (
                     <>
                       <div className="flex items-center justify-between gap-2 text-xs sm:text-sm flex-wrap">
-                        <span className="text-amber-950 font-medium">
+                        <span className="text-amber-950 dark:text-amber-100 font-medium">
                           <span dir="ltr" className="font-mono-tabular">
                             {fmtNum(displayQuarter.montantLieuxCommunsDa, 2)}{' '}
                             {da} ÷{' '}
@@ -582,12 +582,12 @@ export function BillingBreakdownModal({
                         </span>
                         <span
                           dir="ltr"
-                          className="font-mono-tabular font-extrabold text-amber-950 shrink-0"
+                          className="font-mono-tabular font-extrabold text-amber-950 dark:text-amber-100 shrink-0"
                         >
                           = {fmtNum(displayQuarter.partCommunsParLotDa, 2)} {da}
                         </span>
                       </div>
-                      <p className="text-[11px] text-amber-900/80">
+                      <p className="text-[11px] text-amber-900/80 dark:text-amber-200/85">
                         {displayQuarter.tauxCommunsNonOccupe === 100
                           ? t('allLotsShareNote')
                           : t('emptyLotsZeroNote')}
@@ -599,10 +599,10 @@ export function BillingBreakdownModal({
 
               {/* ÉTAPE 4 : Facture de l'appartement + Calcul avec le solde */}
               {displayReading && (
-                <div className="bg-white rounded-2xl border-2 border-[#16324F]/25 p-3.5 sm:p-4 space-y-3 shadow-control">
+                <div className="bg-white dark:bg-slate-900 rounded-2xl border-2 border-[#16324F]/25 dark:border-blue-500/40 p-3.5 sm:p-4 space-y-3 shadow-control">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 text-sm font-bold text-[#16324F]">
-                      <Layers className="w-4 h-4 text-[#16324F] shrink-0" />
+                    <div className="flex items-center gap-2 text-sm font-bold text-[#16324F] dark:text-slate-100">
+                      <Layers className="w-4 h-4 text-[#16324F] dark:text-blue-400 shrink-0" />
                       <span>
                         {t('step4LotBillTitle')} ({t('apptPrefix')}{' '}
                         {displayReading.numero})
@@ -611,8 +611,8 @@ export function BillingBreakdownModal({
                     <span
                       className={`text-xs font-semibold px-2 py-0.5 rounded-full ${
                         displayReading.statutOccupation === 'occupe'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-slate-100 text-slate-600'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {displayReading.statutOccupation === 'occupe'
@@ -623,10 +623,10 @@ export function BillingBreakdownModal({
 
                   {/* Sélecteur d'appartement pour les responsables */}
                   {!showExample && !focusedReading && readings.length > 1 && (
-                    <div className="flex items-center justify-between gap-2 bg-slate-50 rounded-xl px-3 py-2 border border-slate-200/70">
+                    <div className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/75 rounded-xl px-3 py-2 border border-slate-200/70 dark:border-slate-700/70">
                       <label
                         htmlFor="preview-apt-select"
-                        className="text-xs font-medium text-slate-600"
+                        className="text-xs font-medium text-slate-600 dark:text-slate-300"
                       >
                         {t('chooseAptPreviewLabel')}
                       </label>
@@ -636,7 +636,7 @@ export function BillingBreakdownModal({
                         onChange={(e) =>
                           setSelectedPreviewAptId(Number(e.target.value))
                         }
-                        className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-[#16324F] font-mono-tabular"
+                        className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-xs font-bold text-[#16324F] dark:text-slate-100 font-mono-tabular"
                       >
                         {readings.map((r) => (
                           <option key={r.apartmentId} value={r.apartmentId}>
@@ -647,20 +647,20 @@ export function BillingBreakdownModal({
                     </div>
                   )}
 
-                  <p className="text-xs text-slate-600 leading-relaxed">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                     {t('formulaLotExplain')}
                   </p>
 
                   {/* Soustraction claire pour le sous-compteur de l'appartement */}
-                  <div className="bg-slate-50 rounded-xl p-3 border border-slate-200/70 space-y-1.5">
-                    <div className="text-[11px] text-slate-500">
+                  <div className="bg-slate-50 dark:bg-slate-800/75 rounded-xl p-3 border border-slate-200/70 dark:border-slate-700/70 space-y-1.5">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
                       {t('simpleNewShort')} − {t('simpleOldShort')} ={' '}
                       {t('personalConsoLabel')}
                     </div>
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span
                         dir="ltr"
-                        className="text-xs sm:text-sm font-mono-tabular text-slate-700"
+                        className="text-xs sm:text-sm font-mono-tabular text-slate-700 dark:text-slate-300"
                       >
                         {displayReading.nouveauIndex !== null
                           ? fmtNum(displayReading.nouveauIndex, 2)
@@ -672,7 +672,7 @@ export function BillingBreakdownModal({
                       </span>
                       <span
                         dir="ltr"
-                        className="text-sm font-extrabold font-mono-tabular text-emerald-700"
+                        className="text-sm font-extrabold font-mono-tabular text-emerald-700 dark:text-emerald-400"
                       >
                         = {fmtNum(displayReading.consoKwh, 2)} kWh
                       </span>
@@ -680,9 +680,9 @@ export function BillingBreakdownModal({
                   </div>
 
                   {/* Addition en DA très claire */}
-                  <div className="space-y-2 text-xs sm:text-sm bg-slate-50 rounded-xl p-3 border border-slate-200/70">
+                  <div className="space-y-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800/75 rounded-xl p-3 border border-slate-200/70 dark:border-slate-700/70">
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-slate-700">
+                      <span className="text-slate-700 dark:text-slate-300">
                         {t('yourElectricityShort')} (
                         <span dir="ltr" className="font-mono-tabular">
                           {fmtNum(displayReading.consoKwh, 2)} ×{' '}
@@ -692,14 +692,14 @@ export function BillingBreakdownModal({
                       </span>
                       <span
                         dir="ltr"
-                        className="font-mono-tabular font-bold text-[#16324F]"
+                        className="font-mono-tabular font-bold text-[#16324F] dark:text-slate-100"
                       >
                         {fmtNum(displayReading.montantConso, 2)} {da}
                       </span>
                     </div>
 
                     <div className="flex items-center justify-between gap-2 flex-wrap">
-                      <span className="text-slate-700">
+                      <span className="text-slate-700 dark:text-slate-300">
                         {t('plusCommonsShort')}
                         {displayReading.statutOccupation === 'non_occupe' &&
                         displayReading.partCommunsPoids > 0 &&
@@ -709,7 +709,7 @@ export function BillingBreakdownModal({
                       </span>
                       <span
                         dir="ltr"
-                        className="font-mono-tabular font-bold text-[#16324F]"
+                        className="font-mono-tabular font-bold text-[#16324F] dark:text-slate-100"
                       >
                         {displayReading.partageCommuns
                           ? `${fmtNum(displayReading.montantCommuns, 2)} ${da}`
@@ -718,7 +718,7 @@ export function BillingBreakdownModal({
                     </div>
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-[#16324F] text-white flex items-center justify-between gap-2">
+                  <div className="p-3.5 rounded-xl bg-[#16324F] dark:bg-blue-600 text-white flex items-center justify-between gap-2">
                     <span className="text-xs sm:text-sm font-semibold">
                       {t('quarterBillTotalLabel')}
                     </span>
@@ -745,29 +745,29 @@ export function BillingBreakdownModal({
                       const isAdvance = finalBalance > 0.005;
 
                       return (
-                        <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                          <div className="flex items-center gap-2 text-xs font-bold text-[#16324F]">
+                        <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/75 border border-slate-200 dark:border-slate-700 space-y-2">
+                          <div className="flex items-center gap-2 text-xs font-bold text-[#16324F] dark:text-slate-100">
                             <Wallet className="w-3.5 h-3.5 shrink-0" />
                             <span>{t('balanceAndPayTitle')}</span>
                           </div>
 
                           {displayReading.factureGeneree ? (
                             <>
-                              <p className="text-[11px] text-slate-600">
+                              <p className="text-[11px] text-slate-600 dark:text-slate-400">
                                 {t('alreadyBilledClosedNote')}
                               </p>
                               <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
-                                <span className="text-slate-700">
+                                <span className="text-slate-700 dark:text-slate-300">
                                   {t('currentBalanceLabel')}
                                 </span>
                                 <span
                                   dir="ltr"
                                   className={`font-mono-tabular font-bold ${
                                     isDebt
-                                      ? 'text-rose-700'
+                                      ? 'text-rose-700 dark:text-rose-400'
                                       : isAdvance
-                                        ? 'text-emerald-700'
-                                        : 'text-slate-800'
+                                        ? 'text-emerald-700 dark:text-emerald-400'
+                                        : 'text-slate-800 dark:text-slate-100'
                                   }`}
                                 >
                                   {fmtSigned(soldeNum, 2)} {da}
@@ -777,16 +777,16 @@ export function BillingBreakdownModal({
                           ) : (
                             <div className="space-y-1.5 text-xs sm:text-sm">
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-slate-600">
+                                <span className="text-slate-600 dark:text-slate-400">
                                   {t('currentBalanceBeforeBill')}
                                 </span>
                                 <span
                                   className={`font-mono-tabular font-semibold ${
                                     soldeNum < -0.005
-                                      ? 'text-rose-700'
+                                      ? 'text-rose-700 dark:text-rose-400'
                                       : soldeNum > 0.005
-                                        ? 'text-emerald-700'
-                                        : 'text-slate-700'
+                                        ? 'text-emerald-700 dark:text-emerald-400'
+                                        : 'text-slate-700 dark:text-slate-300'
                                   }`}
                                 >
                                   <span dir="ltr">
@@ -800,28 +800,28 @@ export function BillingBreakdownModal({
                                 </span>
                               </div>
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-slate-600">
+                                <span className="text-slate-600 dark:text-slate-400">
                                   {t('minusQuarterBill')}
                                 </span>
                                 <span
                                   dir="ltr"
-                                  className="font-mono-tabular font-semibold text-slate-800"
+                                  className="font-mono-tabular font-semibold text-slate-800 dark:text-slate-200"
                                 >
                                   − {fmtNum(billNum, 2)} {da}
                                 </span>
                               </div>
-                              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200 font-bold">
-                                <span className="text-[#16324F]">
+                              <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-200 dark:border-slate-700 font-bold">
+                                <span className="text-[#16324F] dark:text-slate-100">
                                   {t('newBalanceResult')}
                                 </span>
                                 <span
                                   dir="ltr"
                                   className={`font-mono-tabular ${
                                     isDebt
-                                      ? 'text-rose-700'
+                                      ? 'text-rose-700 dark:text-rose-400'
                                       : isAdvance
-                                        ? 'text-emerald-700'
-                                        : 'text-[#16324F]'
+                                        ? 'text-emerald-700 dark:text-emerald-400'
+                                        : 'text-[#16324F] dark:text-slate-100'
                                   }`}
                                 >
                                   {fmtSigned(projectedAfter, 2)} {da}
@@ -831,20 +831,20 @@ export function BillingBreakdownModal({
                           )}
 
                           {isDebt ? (
-                            <div className="p-2.5 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-rose-900">
+                            <div className="p-2.5 rounded-xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/70 flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-rose-900 dark:text-rose-200">
                               <span>{t('amountToPayToSettle')}</span>
                               <span dir="ltr" className="font-mono-tabular shrink-0">
                                 {fmtNum(Math.abs(finalBalance), 2)} {da}
                               </span>
                             </div>
                           ) : (
-                            <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900 space-y-0.5">
+                            <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 text-xs font-semibold text-emerald-900 dark:text-emerald-200 space-y-0.5">
                               <div className="flex items-center gap-1.5">
-                                <CheckCircle2 className="w-4 h-4 text-emerald-700 shrink-0" />
+                                <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
                                 <span>{t('upToDateZeroToPay')}</span>
                               </div>
                               {isAdvance && (
-                                <p className="text-[11px] text-emerald-800 ps-5.5">
+                                <p className="text-[11px] text-emerald-800 dark:text-emerald-300 ps-5.5">
                                   {t('advanceRemainingNote')}{' '}
                                   <strong dir="ltr" className="font-mono-tabular">
                                     +{fmtNum(finalBalance, 2)} {da}

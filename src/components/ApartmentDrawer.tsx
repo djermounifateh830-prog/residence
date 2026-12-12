@@ -451,24 +451,24 @@ export function ApartmentDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-slate-900/50 backdrop-blur-xs overflow-hidden"
+      className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs overflow-hidden"
       role="dialog"
       aria-modal="true"
       aria-label={`${t('aptDetailsAria')} ${apartment.numero}`}
     >
-      <div className="w-full max-w-full sm:max-w-lg bg-white h-[90dvh] sm:h-full rounded-t-3xl sm:rounded-none flex flex-col overflow-hidden shadow-elevated-drawer animate-drawer-enter">
+      <div className="w-full max-w-full sm:max-w-lg bg-white dark:bg-slate-900 dark:border-s dark:border-slate-800 h-[90dvh] sm:h-full rounded-t-3xl sm:rounded-none flex flex-col overflow-hidden shadow-elevated-drawer animate-drawer-enter">
         {/* En-tête de la fiche */}
-        <div className="bg-[#16324F] px-4 sm:px-6 pt-2.5 pb-4 sm:py-5 text-white shadow-md shrink-0">
+        <div className="bg-[#0F2942] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 sm:px-6 pt-2.5 pb-4 sm:py-5 text-white shadow-md shrink-0">
           <div className="sm:hidden w-10 h-1.5 bg-white/30 rounded-full mx-auto mb-2.5" />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-xs text-sky-200/90 font-medium truncate">
+              <p className="text-xs text-slate-200 font-medium truncate">
                 {t('lotLabel')} {apartment.lotOrder}/{totalLots} · {t('colBloc')}{' '}
                 {apartment.bloc} · {t('floor')} {apartment.etage || '—'}
                 {apartment.occupantNom ? ` · ${apartment.occupantNom}` : ''}
               </p>
               <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-white mt-0.5 flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-sky-300 shrink-0" />
+                <Building2 className="w-5 h-5 text-blue-300 shrink-0" />
                 <span className="font-mono-tabular truncate">
                   {t('apptPrefix')} N° {apartment.numero}
                 </span>
@@ -525,32 +525,32 @@ export function ApartmentDrawer({
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-6 py-4 sm:py-6 space-y-5 bg-white">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain px-4 sm:px-6 py-4 sm:py-6 space-y-5 bg-white dark:bg-slate-900">
           {error && (
             <div
               role="alert"
-              className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm shadow-control"
+              className="p-3.5 rounded-xl bg-red-50 dark:bg-rose-950/45 border border-red-200 dark:border-rose-800/70 text-red-800 dark:text-rose-200 text-sm shadow-control"
             >
               {error}
             </div>
           )}
           {successMsg && (
-            <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm shadow-control">
+            <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-200 text-sm shadow-control">
               {successMsg}
             </div>
           )}
 
           {/* Synthèse financière et état liste */}
-          <div className="p-4 rounded-2xl bg-slate-50 shadow-control space-y-3">
+          <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/75 dark:border dark:border-slate-700/70 shadow-control space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-slate-600">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                 {t('situationList')}
               </span>
               <span
                 className={`inline-flex items-center gap-1.5 text-sm font-semibold ${
                   apartment.couleurListe === 'vert'
-                    ? 'text-emerald-700'
-                    : 'text-red-700'
+                    ? 'text-emerald-700 dark:text-emerald-400'
+                    : 'text-red-700 dark:text-rose-400'
                 }`}
               >
                 {apartment.couleurListe === 'vert' ? (
@@ -565,67 +565,71 @@ export function ApartmentDrawer({
             </div>
 
             {apartment.soldeElectricite !== null ? (
-              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-200/80">
+              <div className="grid grid-cols-2 gap-3 pt-3 border-t border-slate-200/80 dark:border-slate-700/80">
                 <div className="min-w-0">
-                  <p className="text-xs text-slate-500">{t('elecBalance')}</p>
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{t('elecBalance')}</p>
                   <p
-                    className={`text-base sm:text-lg font-bold font-mono-tabular mt-0.5 ${
+                    className={`text-base sm:text-lg font-extrabold font-mono-tabular mt-0.5 ${
                       Number(apartment.soldeElectricite) < 0
-                        ? 'text-rose-700'
-                        : 'text-[#16324F]'
+                        ? 'text-rose-700 dark:text-rose-400'
+                        : Number(apartment.soldeElectricite) > 0
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-[#0F2942] dark:text-slate-100'
                     }`}
                   >
                     {apartment.soldeElectricite} {t('currencyDa')}
                   </p>
-                  <p className="text-[11px] text-slate-500 font-mono-tabular">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 font-mono-tabular">
                     {t('startingShort')} : {apartment.soldeDepartElectricite ?? '0.00'} {t('currencyDa')}
                   </p>
                 </div>
                 <div className="min-w-0">
-                  <p className="text-xs text-slate-500">{t('fundsBalance')}</p>
+                  <p className="text-xs font-semibold text-slate-600 dark:text-slate-400">{t('fundsBalance')}</p>
                   <p
-                    className={`text-base sm:text-lg font-bold font-mono-tabular mt-0.5 ${
+                    className={`text-base sm:text-lg font-extrabold font-mono-tabular mt-0.5 ${
                       Number(apartment.soldeAppelsFonds) < 0
-                        ? 'text-rose-700'
-                        : 'text-[#16324F]'
+                        ? 'text-rose-700 dark:text-rose-400'
+                        : Number(apartment.soldeAppelsFonds) > 0
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-[#0F2942] dark:text-slate-100'
                     }`}
                   >
                     {apartment.soldeAppelsFonds} {t('currencyDa')}
                   </p>
-                  <p className="text-[11px] text-slate-500 font-mono-tabular">
+                  <p className="text-xs text-slate-600 dark:text-slate-400 font-mono-tabular">
                     {t('startingShort')} : {apartment.soldeDepartAppelsFonds ?? '0.00'} {t('currencyDa')}
                   </p>
                 </div>
               </div>
             ) : (
-              <p className="text-xs text-slate-500 pt-2.5 border-t border-slate-200/80">
+              <p className="text-xs text-slate-600 dark:text-slate-400 font-medium pt-2.5 border-t border-slate-200/80 dark:border-slate-700/80">
                 {t('privateNotice')}
               </p>
             )}
 
             {canEditStartingBal && (
-              <div className="pt-2 border-t border-slate-200/80">
+              <div className="pt-2 border-t border-slate-200/80 dark:border-slate-700/80">
                 {!showStartingBalForm ? (
                   <button
                     type="button"
                     onClick={() => setShowStartingBalForm(true)}
-                    className="w-full min-h-[40px] px-3 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-[#16324F] hover:bg-slate-100 transition-colors cursor-pointer"
+                    className="w-full min-h-[40px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-[#16324F] dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   >
                     {t('editStartingBalancesBtn')}
                   </button>
                 ) : (
                   <form
                     onSubmit={handleSaveStartingBalances}
-                    className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-control space-y-3"
+                    className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-control space-y-3"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold text-[#16324F]">
+                      <span className="text-xs font-bold text-[#16324F] dark:text-slate-100">
                         {t('lotStartingBalancesTitle')}
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowStartingBalForm(false)}
-                        className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                        className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
                       >
                         {t('close')}
                       </button>
@@ -634,17 +638,17 @@ export function ApartmentDrawer({
                     <div className="space-y-2.5">
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="text-[11px] font-semibold text-slate-700">
+                          <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                             {t('startElecDa')}
                           </span>
-                          <div className="inline-flex p-0.5 bg-slate-100 rounded-lg">
+                          <div className="inline-flex p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg">
                             <button
                               type="button"
                               onClick={() => setElecDepartSign('dette')}
                               className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
                                 elecDepartSign === 'dette'
                                   ? 'bg-rose-700 text-white'
-                                  : 'text-slate-600'
+                                  : 'text-slate-600 dark:text-slate-300'
                               }`}
                             >
                               {t('debtMinus')}
@@ -655,7 +659,7 @@ export function ApartmentDrawer({
                               className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
                                 elecDepartSign === 'avance'
                                   ? 'bg-emerald-700 text-white'
-                                  : 'text-slate-600'
+                                  : 'text-slate-600 dark:text-slate-300'
                               }`}
                             >
                               {t('advancePlus')}
@@ -668,23 +672,23 @@ export function ApartmentDrawer({
                           value={elecDepartAmt}
                           onChange={(e) => setElecDepartAmt(e.target.value)}
                           placeholder="0"
-                          className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 text-sm font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                          className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-sm text-slate-900 dark:text-slate-100 font-mono-tabular focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                         />
                       </div>
 
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="text-[11px] font-semibold text-slate-700">
+                          <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                             {t('startFundsDa')}
                           </span>
-                          <div className="inline-flex p-0.5 bg-slate-100 rounded-lg">
+                          <div className="inline-flex p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg">
                             <button
                               type="button"
                               onClick={() => setFondsDepartSign('dette')}
                               className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
                                 fondsDepartSign === 'dette'
                                   ? 'bg-rose-700 text-white'
-                                  : 'text-slate-600'
+                                  : 'text-slate-600 dark:text-slate-300'
                               }`}
                             >
                               {t('debtMinus')}
@@ -695,7 +699,7 @@ export function ApartmentDrawer({
                               className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
                                 fondsDepartSign === 'avance'
                                   ? 'bg-emerald-700 text-white'
-                                  : 'text-slate-600'
+                                  : 'text-slate-600 dark:text-slate-300'
                               }`}
                             >
                               {t('advancePlus')}
@@ -708,7 +712,7 @@ export function ApartmentDrawer({
                           value={fondsDepartAmt}
                           onChange={(e) => setFondsDepartAmt(e.target.value)}
                           placeholder="0"
-                          className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 text-sm font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                          className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-sm text-slate-900 dark:text-slate-100 font-mono-tabular focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                         />
                       </div>
                     </div>
@@ -716,7 +720,7 @@ export function ApartmentDrawer({
                     <button
                       type="submit"
                       disabled={saving}
-                      className="w-full min-h-[40px] px-4 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] disabled:opacity-50 cursor-pointer"
+                      className="w-full min-h-[40px] px-4 rounded-xl bg-[#16324F] dark:bg-blue-600 text-white text-xs font-semibold hover:bg-[#1E4266] dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
                     >
                       {t('saveStartingBalancesBtn')}
                     </button>
@@ -726,9 +730,9 @@ export function ApartmentDrawer({
             )}
 
             {canCollectPayments && (
-              <div className="pt-3 border-t border-slate-200/80">
+              <div className="pt-3 border-t border-slate-200/80 dark:border-slate-700/80">
                 {!canCollectOnThisApt ? (
-                  <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                  <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 text-xs">
                     <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>{t('antiFraudCash')}</span>
                   </div>
@@ -736,7 +740,7 @@ export function ApartmentDrawer({
                   <button
                     type="button"
                     onClick={() => setShowPaymentForm(true)}
-                    className="w-full min-h-[42px] px-4 rounded-xl bg-[#16324F] text-white text-xs font-semibold shadow-sm hover:bg-[#1E4266] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full min-h-[44px] px-4 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-bold shadow-sm hover:bg-blue-800 dark:hover:bg-blue-500 transition-colors flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Banknote className="w-4 h-4" />
                     <span>{t('recordCashPaymentBtn')}</span>
@@ -744,22 +748,22 @@ export function ApartmentDrawer({
                 ) : (
                   <form
                     onSubmit={handleRecordPayment}
-                    className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-control space-y-3"
+                    className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-control space-y-3"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-[#16324F]">
+                      <span className="text-xs font-bold text-[#16324F] dark:text-slate-100">
                         {t('newCashPaymentTitle')}
                       </span>
                       <button
                         type="button"
                         onClick={() => setShowPaymentForm(false)}
-                        className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                        className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white cursor-pointer"
                       >
                         {t('close')}
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                    <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
                       {(
                         [
                           { key: 'electricite', label: t('electricity') },
@@ -772,8 +776,8 @@ export function ApartmentDrawer({
                           onClick={() => setPaymentCompte(opt.key)}
                           className={`min-h-[36px] px-2.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
                             paymentCompte === opt.key
-                              ? 'bg-[#16324F] text-white shadow-sm'
-                              : 'text-slate-600 hover:text-slate-900'
+                              ? 'bg-[#16324F] dark:bg-blue-600 text-white shadow-sm'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                           }`}
                         >
                           {opt.label}
@@ -784,7 +788,7 @@ export function ApartmentDrawer({
                     <div className="grid grid-cols-2 gap-2.5">
                       <div>
                         <div className="flex items-center justify-between gap-1 mb-1">
-                          <label className="text-[11px] font-semibold text-slate-700">
+                          <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-300">
                             {t('amountDa')}
                           </label>
                           {(() => {
@@ -799,7 +803,7 @@ export function ApartmentDrawer({
                                 <button
                                   type="button"
                                   onClick={() => setPaymentMontant(due)}
-                                  className="text-[11px] font-semibold text-[#16324F] hover:underline cursor-pointer"
+                                  className="text-[11px] font-semibold text-[#16324F] dark:text-blue-400 hover:underline cursor-pointer"
                                 >
                                   {t('settleDue')} ({due})
                                 </button>
@@ -815,11 +819,11 @@ export function ApartmentDrawer({
                           value={paymentMontant}
                           onChange={(e) => setPaymentMontant(e.target.value)}
                           placeholder="5000"
-                          className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 text-sm font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                          className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                        <label className="block text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">
                           {t('receiptOpt')}
                         </label>
                         <input
@@ -827,7 +831,7 @@ export function ApartmentDrawer({
                           value={paymentRef}
                           onChange={(e) => setPaymentRef(e.target.value)}
                           placeholder="REC-104"
-                          className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 text-sm font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                          className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                         />
                       </div>
                     </div>
@@ -835,7 +839,7 @@ export function ApartmentDrawer({
                     <button
                       type="submit"
                       disabled={saving}
-                      className="w-full min-h-[42px] px-4 rounded-xl bg-emerald-700 text-white text-xs font-semibold hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer"
+                      className="w-full min-h-[42px] px-4 rounded-xl bg-emerald-700 dark:bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-800 dark:hover:bg-emerald-500 disabled:opacity-50 transition-colors cursor-pointer"
                     >
                       {t('confirmCashPaymentBtn')}
                     </button>
@@ -847,14 +851,14 @@ export function ApartmentDrawer({
 
           {/* Relevé & Facture trimestrielle du lot + bouton Détails */}
           {activeBillingQuarter && lotQuarterReading && (
-            <div className="p-4 rounded-2xl bg-sky-50/60 border border-sky-200/80 shadow-control space-y-3">
+            <div className="p-4 rounded-2xl bg-sky-50/60 dark:bg-sky-950/35 border border-sky-200/80 dark:border-sky-800/60 shadow-control space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <h3 className="text-xs font-bold text-[#16324F]">
+                  <h3 className="text-xs font-bold text-[#16324F] dark:text-sky-200">
                     {t('quarterLotCardTitle')} · {t('quarterPrefix')}
                     {activeBillingQuarter.trimestre} {activeBillingQuarter.annee}
                   </h3>
-                  <p className="text-[11px] text-slate-600 font-mono-tabular mt-0.5">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono-tabular mt-0.5">
                     {t('unitPriceShort')} : {activeBillingQuarter.prixUnitaireDa}{' '}
                     {t('currencyDa')}/kWh
                   </p>
@@ -864,7 +868,7 @@ export function ApartmentDrawer({
                   <button
                     type="button"
                     onClick={() => onOpenBillingDetails(lotQuarterReading)}
-                    className="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] cursor-pointer shrink-0"
+                    className="inline-flex items-center gap-1.5 min-h-[38px] px-3 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-bold hover:bg-blue-800 dark:hover:bg-blue-500 cursor-pointer shrink-0"
                   >
                     <Calculator className="w-3.5 h-3.5" />
                     <span>{t('detailsBtn')}</span>
@@ -872,39 +876,39 @@ export function ApartmentDrawer({
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 text-xs bg-white p-3 rounded-xl border border-slate-200/70">
+              <div className="grid grid-cols-2 gap-2.5 text-xs bg-white dark:bg-slate-900 p-3 rounded-xl border border-slate-200/70 dark:border-slate-700/70">
                 <div>
-                  <span className="text-[11px] text-slate-500 block">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
                     {t('prevIndexAutoLabel')}
                   </span>
-                  <span className="font-mono-tabular font-bold text-[#16324F]">
+                  <span className="font-mono-tabular font-bold text-[#16324F] dark:text-slate-100">
                     {lotQuarterReading.ancienIndex} kWh
                   </span>
                 </div>
                 <div>
-                  <span className="text-[11px] text-slate-500 block">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
                     {t('newIndex')}
                   </span>
-                  <span className="font-mono-tabular font-bold text-[#16324F]">
+                  <span className="font-mono-tabular font-bold text-[#16324F] dark:text-slate-100">
                     {lotQuarterReading.nouveauIndex
                       ? `${lotQuarterReading.nouveauIndex} kWh`
                       : t('notEntered')}
                   </span>
                 </div>
                 <div>
-                  <span className="text-[11px] text-slate-500 block">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
                     {t('personalConsoLabel')}
                   </span>
-                  <span className="font-mono-tabular font-semibold text-emerald-700">
+                  <span className="font-mono-tabular font-semibold text-emerald-700 dark:text-emerald-400">
                     {lotQuarterReading.consoKwh} kWh ({lotQuarterReading.montantConso}{' '}
                     {t('currencyDa')})
                   </span>
                 </div>
                 <div>
-                  <span className="text-[11px] text-slate-500 block">
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400 block">
                     {t('commonsShareLotLabel')}
                   </span>
-                  <span className="font-mono-tabular font-semibold text-slate-700">
+                  <span className="font-mono-tabular font-semibold text-slate-700 dark:text-slate-200">
                     {lotQuarterReading.partageCommuns
                       ? `${lotQuarterReading.montantCommuns} ${t('currencyDa')}${
                           lotQuarterReading.statutOccupation === 'non_occupe' &&
@@ -917,7 +921,7 @@ export function ApartmentDrawer({
                 </div>
               </div>
 
-              <div className="flex items-center justify-between text-sm font-bold text-[#16324F] px-1">
+              <div className="flex items-center justify-between text-sm font-bold text-[#16324F] dark:text-slate-100 px-1">
                 <span>{t('quarterBillTotalLabel')}</span>
                 <span className="font-mono-tabular">
                   {lotQuarterReading.montantTotal} {t('currencyDa')}
@@ -936,12 +940,12 @@ export function ApartmentDrawer({
                     value={quarterNewIndex}
                     onChange={(e) => setQuarterNewIndex(e.target.value)}
                     placeholder={t('enterNewIndexPlaceholder')}
-                    className="min-w-0 flex-1 min-h-[42px] px-3 rounded-xl bg-white border border-slate-200 text-sm font-bold font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                    className="min-w-0 flex-1 min-h-[42px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                   />
                   <button
                     type="submit"
                     disabled={saving}
-                    className="shrink-0 min-h-[42px] px-3.5 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    className="shrink-0 min-h-[44px] px-3.5 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-bold hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                   >
                     {t('saveNewIndexBtn')}
                   </button>
@@ -954,23 +958,23 @@ export function ApartmentDrawer({
           {canEditFiches && (
             <form
               onSubmit={handleSaveMetadata}
-              className="space-y-4 pt-5 border-t border-slate-200/80"
+              className="space-y-4 pt-5 border-t border-slate-200/80 dark:border-slate-800"
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-sm font-bold text-[#16324F]">
+                <h3 className="text-sm font-bold text-[#16324F] dark:text-slate-100">
                   {t('lotInfoTitle')}
                 </h3>
                 {blocAutoDetected && (
-                  <span className="text-xs font-medium text-emerald-700">
+                  <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
                     {t('colBloc')} {bloc} {t('autoDetectedBloc')}
                   </span>
                 )}
               </div>
 
-              <div className="p-4 rounded-2xl bg-slate-50/90 space-y-3.5">
+              <div className="p-4 rounded-2xl bg-slate-50/90 dark:bg-slate-800/75 dark:border dark:border-slate-700/70 space-y-3.5">
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                       {t('colApt')}
                     </label>
                     <input
@@ -978,17 +982,17 @@ export function ApartmentDrawer({
                       value={numero}
                       onChange={(e) => handleNumeroChange(e.target.value)}
                       required
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm font-semibold text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm font-semibold text-slate-900 dark:text-slate-100 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20 transition-all"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                       {t('floor1to6')}
                     </label>
                     <select
                       value={etage}
                       onChange={(e) => setEtage(e.target.value)}
-                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm font-medium text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                      className="w-full min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm font-medium text-slate-900 dark:text-slate-100 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20 transition-all"
                     >
                       {['1', '2', '3', '4', '5', '6'].map((fl) => (
                         <option key={fl} value={fl}>
@@ -999,63 +1003,70 @@ export function ApartmentDrawer({
                   </div>
                 </div>
 
-                <div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                    <span className="text-xs font-semibold text-slate-700">
-                      {t('colBloc')}
-                    </span>
-                    {(() => {
-                      const activeRange = blocRanges.find((r) => r.bloc === bloc);
-                      const detected = detectBlocFromNumero(numero, blocRanges);
-                      if (detected && detected !== bloc) {
-                        const other = blocRanges.find((r) => r.bloc === detected);
-                        return (
-                          <span className="text-xs font-medium text-amber-700">
-                            {other
-                              ? `N° ${numero.trim()} → ${t('colBloc')} ${detected} (${other.start}–${other.end})`
-                              : `N° ${numero.trim()} → ${t('colBloc')} ${detected}`}
+                {(() => {
+                  const detectedBloc = detectBlocFromNumero(numero, blocRanges);
+                  const activeRange = blocRanges.find(
+                    (r) => r.bloc === (detectedBloc ?? bloc)
+                  );
+                  return (
+                    <div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                        <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                          {t('colBloc')}
+                        </span>
+                        {activeRange && activeRange.count > 0 && (
+                          <span className="text-xs text-slate-600 dark:text-slate-400">
+                            {t('rangeLabel')} {t('colBloc')}{' '}
+                            {detectedBloc ?? bloc} : N° {activeRange.start}{' '}
+                            {t('toWord')} {activeRange.end}
                           </span>
-                        );
-                      }
-                      if (activeRange && activeRange.count > 0) {
-                        return (
-                          <span className="text-xs text-slate-600">
-                            {t('rangeLabel')} {t('colBloc')} {bloc} : N° {activeRange.start} {t('toWord')} {activeRange.end}
+                        )}
+                      </div>
+                      {detectedBloc ? (
+                        <div className="min-h-[42px] px-3.5 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 flex items-center justify-between gap-2 text-xs font-semibold text-[#16324F] dark:text-emerald-200">
+                          <span className="inline-flex items-center gap-1.5">
+                            <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                            <span>
+                              {t('colBloc')} {detectedBloc}
+                            </span>
                           </span>
-                        );
-                      }
-                      return null;
-                    })()}
-                  </div>
-                  <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/70 rounded-xl">
-                    {(['A', 'B', 'C'] as const).map((b) => {
-                      const active = bloc === b;
-                      return (
-                        <button
-                          key={b}
-                          type="button"
-                          onClick={() => {
-                            setBloc(b);
-                            setBlocAutoDetected(false);
-                          }}
-                          className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
-                            active
-                              ? 'bg-[#16324F] text-white shadow-sm'
-                              : 'text-slate-700 hover:text-slate-900 hover:bg-white/60'
-                          }`}
-                        >
-                          {active && <Check className="w-3.5 h-3.5 shrink-0" />}
-                          <span>{t('colBloc')} {b}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                          <span className="text-emerald-700 dark:text-emerald-300 font-medium">
+                            {t('autoBlocLocked')}
+                          </span>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-3 gap-1.5 p-1 bg-slate-200/70 dark:bg-slate-900/70 rounded-xl">
+                          {(['A', 'B', 'C'] as const).map((b) => {
+                            const active = bloc === b;
+                            return (
+                              <button
+                                key={b}
+                                type="button"
+                                onClick={() => {
+                                  setBloc(b);
+                                  setBlocAutoDetected(false);
+                                }}
+                                className={`min-h-[38px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
+                                  active
+                                    ? 'bg-[#16324F] dark:bg-blue-600 text-white shadow-sm'
+                                    : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-slate-800'
+                                }`}
+                              >
+                                {active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                                <span>{t('colBloc')} {b}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('colOwner')}
                   </label>
                   <input
@@ -1063,11 +1074,11 @@ export function ApartmentDrawer({
                     value={occupantNom}
                     onChange={(e) => setOccupantNom(e.target.value)}
                     placeholder={t('ownerNamePlaceholder')}
-                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20 transition-all"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('colPhone')}
                   </label>
                   <input
@@ -1075,14 +1086,14 @@ export function ApartmentDrawer({
                     value={telephone}
                     onChange={(e) => setTelephone(e.target.value)}
                     placeholder="05 / 06 / 07..."
-                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20 transition-all"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('markerSubmeter')}
                   </label>
                   <input
@@ -1090,11 +1101,11 @@ export function ApartmentDrawer({
                     value={sousCompteurSerie}
                     onChange={(e) => setSousCompteurSerie(e.target.value)}
                     placeholder="402918"
-                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20 transition-all"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                     {t('coefficient')}
                   </label>
                   <input
@@ -1102,20 +1113,20 @@ export function ApartmentDrawer({
                     inputMode="decimal"
                     value={coefficient}
                     onChange={(e) => setCoefficient(e.target.value)}
-                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20 transition-all"
                   />
                 </div>
               </div>
 
               {currentUser.role === 'super_admin' && (
-                <label className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 cursor-pointer hover:bg-slate-100/80 transition-colors">
+                <label className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/75 cursor-pointer hover:bg-slate-100/80 dark:hover:bg-slate-800 transition-colors">
                   <input
                     type="checkbox"
                     checked={peutSaisirIndex}
                     onChange={(e) => setPeutSaisirIndex(e.target.checked)}
-                    className="w-5 h-5 rounded border-slate-300 accent-[#16324F]"
+                    className="w-5 h-5 rounded border-slate-300 dark:border-slate-600 accent-[#16324F] dark:accent-blue-500"
                   />
-                  <span className="text-sm text-slate-700">
+                  <span className="text-sm text-slate-700 dark:text-slate-200">
                     {t('allowResidentIndex')}
                   </span>
                 </label>
@@ -1124,7 +1135,7 @@ export function ApartmentDrawer({
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full min-h-[44px] px-4 rounded-xl bg-[#16324F] text-white text-sm font-semibold shadow-md shadow-[#16324F]/20 hover:bg-[#1E4266] disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap"
+                className="w-full min-h-[44px] px-4 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-sm font-bold shadow-sm hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 transition-all cursor-pointer whitespace-nowrap"
               >
                 {t('saveInfoBtn')}
               </button>
@@ -1135,20 +1146,20 @@ export function ApartmentDrawer({
           {canManageOcc && (
             <form
               onSubmit={handleSaveOccupation}
-              className="space-y-4 pt-5 border-t border-slate-200/80"
+              className="space-y-4 pt-5 border-t border-slate-200/80 dark:border-slate-800"
             >
-              <h3 className="text-sm font-bold text-[#16324F]">
+              <h3 className="text-sm font-bold text-[#16324F] dark:text-slate-100">
                 {t('occSectionTitle')}
               </h3>
 
               {!canEditStatus ? (
-                <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs shadow-control">
+                <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 text-xs shadow-control">
                   <ShieldAlert className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{t('antiFraudOcc')}</span>
                 </div>
               ) : (
                 <>
-                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
                     {(
                       [
                         { key: 'occupe', label: t('occupied') },
@@ -1163,8 +1174,8 @@ export function ApartmentDrawer({
                           onClick={() => setStatutOccupation(opt.key)}
                           className={`min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
                             active
-                              ? 'bg-[#16324F] text-white shadow-sm'
-                              : 'text-slate-600 hover:text-slate-900'
+                              ? 'bg-[#16324F] dark:bg-blue-600 text-white shadow-sm'
+                              : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                           }`}
                         >
                           {opt.label}
@@ -1176,7 +1187,7 @@ export function ApartmentDrawer({
                   <button
                     type="submit"
                     disabled={saving}
-                    className="w-full min-h-[44px] px-4 rounded-xl bg-white border border-slate-300 text-[#16324F] text-sm font-semibold shadow-control hover:bg-slate-50 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                    className="w-full min-h-[44px] px-4 rounded-xl bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[#16324F] dark:text-slate-100 text-sm font-semibold shadow-control hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
                   >
                     {t('validateOccBtn')}
                   </button>
@@ -1186,25 +1197,25 @@ export function ApartmentDrawer({
           )}
 
           {/* Index de départ du marqueur */}
-          <div className="space-y-3.5 pt-5 border-t border-slate-200/80">
+          <div className="space-y-3.5 pt-5 border-t border-slate-200/80 dark:border-slate-800">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-bold text-[#16324F]">
+              <h3 className="text-sm font-bold text-[#16324F] dark:text-slate-100">
                 {t('markerStartIndexTitle')}
               </h3>
-              <span className="text-xs text-slate-600">
+              <span className="text-xs text-slate-600 dark:text-slate-400">
                 {departStatusLabels[apartment.departStatut]}
               </span>
             </div>
 
-            <div className="flex items-baseline justify-between p-3.5 rounded-xl bg-slate-50 text-sm">
-              <span className="text-slate-600">{t('savedValue')}</span>
-              <span className="font-mono-tabular font-bold text-[#16324F]">
+            <div className="flex items-baseline justify-between p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/75 text-sm">
+              <span className="text-slate-600 dark:text-slate-400">{t('savedValue')}</span>
+              <span className="font-mono-tabular font-bold text-[#16324F] dark:text-slate-100">
                 {apartment.indexDepart ? `${apartment.indexDepart} kWh` : t('notEntered')}
               </span>
             </div>
 
             {apartment.departContestationMotif && (
-              <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+              <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/70 text-amber-900 dark:text-amber-200 text-xs">
                 {t('contestReason')} {apartment.departContestationMotif}
               </div>
             )}
@@ -1217,12 +1228,12 @@ export function ApartmentDrawer({
                   value={indexDepartInput}
                   onChange={(e) => setIndexDepartInput(e.target.value)}
                   placeholder="1425.5"
-                  className="min-w-0 flex-1 min-h-[44px] px-3 rounded-xl bg-white border border-slate-200 text-sm font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                  className="min-w-0 flex-1 min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20 transition-all"
                 />
                 <button
                   type="submit"
                   disabled={saving}
-                  className="shrink-0 min-h-[44px] px-4 rounded-xl bg-[#16324F] text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#1E4266] disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
+                  className="shrink-0 min-h-[44px] px-4 rounded-xl bg-[#16324F] dark:bg-blue-600 text-white text-xs sm:text-sm font-semibold shadow-sm hover:bg-[#1E4266] dark:hover:bg-blue-500 disabled:opacity-50 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   {t('save')}
                 </button>
@@ -1234,7 +1245,7 @@ export function ApartmentDrawer({
                 type="button"
                 onClick={handleValidateInitialIndex}
                 disabled={saving}
-                className="w-full min-h-[44px] px-4 rounded-xl bg-emerald-700 text-white text-sm font-semibold shadow-md shadow-emerald-900/15 hover:bg-emerald-800 disabled:opacity-50 transition-colors cursor-pointer"
+                className="w-full min-h-[44px] px-4 rounded-xl bg-emerald-700 dark:bg-emerald-600 text-white text-sm font-semibold shadow-md shadow-emerald-900/15 hover:bg-emerald-800 dark:hover:bg-emerald-500 disabled:opacity-50 transition-colors cursor-pointer"
               >
                 {t('validate2ndCheck')}
               </button>
@@ -1248,14 +1259,14 @@ export function ApartmentDrawer({
                       type="button"
                       onClick={() => handleOccupantDecision('confirme')}
                       disabled={saving}
-                      className="flex-1 min-h-[44px] px-4 rounded-xl bg-emerald-700 text-white text-sm font-semibold shadow-sm hover:bg-emerald-800 cursor-pointer"
+                      className="flex-1 min-h-[44px] px-4 rounded-xl bg-emerald-700 dark:bg-emerald-600 text-white text-sm font-semibold shadow-sm hover:bg-emerald-800 dark:hover:bg-emerald-500 cursor-pointer"
                     >
                       {t('confirmMyIndex')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowContestForm((prev) => !prev)}
-                      className="min-h-[44px] px-4 rounded-xl border border-red-300 text-red-700 text-sm font-semibold hover:bg-red-50 cursor-pointer"
+                      className="min-h-[44px] px-4 rounded-xl border border-red-300 dark:border-rose-700 text-red-700 dark:text-rose-300 text-sm font-semibold hover:bg-red-50 dark:hover:bg-rose-950/40 cursor-pointer"
                     >
                       {t('contest')}
                     </button>
@@ -1268,13 +1279,13 @@ export function ApartmentDrawer({
                         value={contestationMotif}
                         onChange={(e) => setContestationMotif(e.target.value)}
                         placeholder={t('contestPlaceholder')}
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm shadow-control focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15"
+                        className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400 focus:ring-2 focus:ring-[#16324F]/15 dark:focus:ring-blue-400/20"
                       />
                       <button
                         type="button"
                         onClick={() => handleOccupantDecision('conteste')}
                         disabled={saving}
-                        className="w-full min-h-[44px] px-4 rounded-xl bg-red-700 text-white text-sm font-semibold shadow-sm hover:bg-red-800 cursor-pointer"
+                        className="w-full min-h-[44px] px-4 rounded-xl bg-red-700 dark:bg-rose-600 text-white text-sm font-semibold shadow-sm hover:bg-red-800 dark:hover:bg-rose-500 cursor-pointer"
                       >
                         {t('sendContest')}
                       </button>
@@ -1287,14 +1298,14 @@ export function ApartmentDrawer({
           {isLinkedOccupant &&
             currentUser.role === 'occupant' &&
             onOpenOwnPasswordModal && (
-              <div className="pt-4 border-t border-slate-200/80 flex items-center justify-between gap-3">
-                <span className="text-xs text-slate-500">
+              <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+                <span className="text-xs text-slate-500 dark:text-slate-400">
                   {t('aptAccountSecurity')}
                 </span>
                 <button
                   type="button"
                   onClick={onOpenOwnPasswordModal}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16324F] hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#16324F] dark:text-blue-400 hover:underline cursor-pointer"
                 >
                   <KeyRound className="w-3.5 h-3.5" />
                   <span>{t('changeMyPwd')}</span>
@@ -1303,26 +1314,26 @@ export function ApartmentDrawer({
             )}
 
           {currentUser.role === 'super_admin' && totalLots > 1 && (
-            <div className="pt-4 border-t border-slate-200/80 space-y-2">
+            <div className="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
               {!confirmDelete ? (
                 <button
                   type="button"
                   onClick={() => setConfirmDelete(true)}
-                  className="inline-flex items-center gap-2 text-xs font-medium text-rose-700 hover:underline cursor-pointer"
+                  className="inline-flex items-center gap-2 text-xs font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                   <span>{t('removeLotBtn')}</span>
                 </button>
               ) : (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 space-y-2 shadow-control">
-                  <p className="text-xs text-rose-900">
+                <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/70 space-y-2 shadow-control">
+                  <p className="text-xs text-rose-900 dark:text-rose-200">
                     {t('confirmDeleteLot')} {apartment.numero} ?
                   </p>
                   <div className="flex gap-2">
                     <button
                       type="button"
                       onClick={() => setConfirmDelete(false)}
-                      className="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-xs cursor-pointer"
                     >
                       {t('cancel')}
                     </button>
@@ -1330,7 +1341,7 @@ export function ApartmentDrawer({
                       type="button"
                       onClick={handleDeleteLot}
                       disabled={saving}
-                      className="px-3 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-semibold cursor-pointer"
+                      className="px-3 py-1.5 rounded-lg bg-rose-700 dark:bg-rose-600 text-white text-xs font-semibold cursor-pointer"
                     >
                       {t('deleteLotBtn')}
                     </button>

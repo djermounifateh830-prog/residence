@@ -27,18 +27,25 @@ export function verifyPassword(password: string, stored: string): boolean {
   return crypto.timingSafeEqual(derived, expected);
 }
 
+export const SESSION_COOKIE_NAME = 'residence_session';
+export const SESSION_TTL_DEFAULT_SECONDS = 60 * 60 * 12; // 12 heures
+export const SESSION_TTL_REMEMBER_SECONDS = 60 * 60 * 24 * 30; // 30 jours
+
 interface SessionPayload {
   uid: string;
   iat: number;
   exp: number;
 }
 
-export function signSessionToken(uid: string): string {
+export function signSessionToken(
+  uid: string,
+  ttlSeconds: number = SESSION_TTL_DEFAULT_SECONDS
+): string {
   const now = Math.floor(Date.now() / 1000);
   const payload: SessionPayload = {
     uid,
     iat: now,
-    exp: now + 60 * 60 * 12, // 12 heures
+    exp: now + ttlSeconds,
   };
   const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
   const sig = crypto
@@ -46,6 +53,26 @@ export function signSessionToken(uid: string): string {
     .update(payloadB64)
     .digest('base64url');
   return `res.${payloadB64}.${sig}`;
+}
+
+export function parseCookieHeader(
+  cookieHeader: string | undefined
+): Record<string, string> {
+  const result: Record<string, string> = {};
+  if (!cookieHeader) return result;
+  for (const part of cookieHeader.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const key = part.slice(0, eqIdx).trim();
+    const rawVal = part.slice(eqIdx + 1).trim();
+    if (!key) continue;
+    try {
+      result[key] = decodeURIComponent(rawVal);
+    } catch {
+      result[key] = rawVal;
+    }
+  }
+  return result;
 }
 
 export function verifySessionToken(token: string): SessionPayload | null {

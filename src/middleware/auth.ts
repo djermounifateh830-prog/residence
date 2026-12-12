@@ -2,7 +2,13 @@ import { NextFunction, Request, Response } from 'express';
 import { DecodedIdToken } from 'firebase-admin/auth';
 import { eq } from 'drizzle-orm';
 import { adminAuth } from '../lib/firebase-admin.ts';
-import { verifySessionToken } from '../lib/auth-security.ts';
+import {
+  parseCookieHeader,
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_REMEMBER_SECONDS,
+  signSessionToken,
+  verifySessionToken,
+} from '../lib/auth-security.ts';
 import { db } from '../db/index.ts';
 import { users } from '../db/schema.ts';
 
@@ -41,6 +47,51 @@ function toPublicDbUser(row: typeof users.$inferSelect): DbUser {
     canViewDetailedBalances: row.canViewDetailedBalances,
     isActive: row.isActive,
   };
+}
+
+export function verifySameOriginOrCustomHeader(req: Request): boolean {
+  const xrw = req.get('x-requested-with');
+  if (xrw && xrw.toLowerCase() === 'xmlhttprequest') {
+    return true;
+  }
+  const origin = req.get('origin');
+  if (!origin) return false;
+  try {
+    const originHost = new URL(origin).host.toLowerCase();
+    const expectedHost = (
+      req.get('x-forwarded-host')?.split(',')[0].trim() ||
+      req.get('host') ||
+      ''
+    ).toLowerCase();
+    return Boolean(expectedHost && originHost === expectedHost);
+  } catch {
+    return false;
+  }
+}
+
+export async function resolveCookieSessionUser(
+  req: Request
+): Promise<{ hasCookie: boolean; user: DbUser | null; token: string | null }> {
+  const cookies = parseCookieHeader(req.headers.cookie);
+  const rawCookieToken = cookies[SESSION_COOKIE_NAME];
+  if (!rawCookieToken) {
+    return { hasCookie: false, user: null, token: null };
+  }
+  const payload = verifySessionToken(rawCookieToken);
+  if (!payload) {
+    return { hasCookie: true, user: null, token: null };
+  }
+  try {
+    const [row] = await db.select().from(users).where(eq(users.uid, payload.uid));
+    if (!row || !row.isActive) {
+      return { hasCookie: true, user: null, token: null };
+    }
+    const refreshedToken = signSessionToken(row.uid, SESSION_TTL_REMEMBER_SECONDS);
+    return { hasCookie: true, user: toPublicDbUser(row), token: refreshedToken };
+  } catch (error) {
+    console.error('Cookie session lookup error:', error);
+    return { hasCookie: true, user: null, token: null };
+  }
 }
 
 async function getOrCreateGoogleUser(
@@ -92,11 +143,27 @@ export const requireAuth = async (
   next: NextFunction
 ) => {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  const bearerToken =
+    authHeader && authHeader.startsWith('Bearer ')
+      ? authHeader.slice('Bearer '.length).trim()
+      : '';
+
+  const cookies = parseCookieHeader(req.headers.cookie);
+  const cookieToken = cookies[SESSION_COOKIE_NAME] || '';
+
+  const token = bearerToken || cookieToken;
+  if (!token) {
     return res.status(401).json({ error: 'Authentification requise.' });
   }
 
-  const token = authHeader.split('Bearer ')[1];
+  const usedCookieOnly = !bearerToken && Boolean(cookieToken);
+  if (
+    usedCookieOnly &&
+    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method.toUpperCase()) &&
+    !verifySameOriginOrCustomHeader(req)
+  ) {
+    return res.status(403).json({ error: 'Requête cross-origin refusée.' });
+  }
 
   // 1) Session personnalisée (téléphone / n° appartement + mot de passe)
   if (token.startsWith('res.')) {

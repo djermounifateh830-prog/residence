@@ -415,7 +415,7 @@ export function SourceMetersView({
 
   if (loading) {
     return (
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-8 text-center text-sm text-slate-500">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-sm font-medium text-slate-700 dark:text-slate-300">
         {t('loadingSources')}
       </div>
     );
@@ -426,18 +426,18 @@ export function SourceMetersView({
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-sm"
+          className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/45 border border-rose-300 dark:border-rose-800/70 text-rose-900 dark:text-rose-200 text-sm font-medium"
         >
           {error}
         </div>
       )}
       {successMsg && (
-        <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-sm">
+        <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-300 dark:border-emerald-800/70 text-emerald-900 dark:text-emerald-200 text-sm font-medium">
           {successMsg}
         </div>
       )}
 
-      {/* Les 2 Compteurs Sources — Cartes claires orientées téléphone */}
+      {/* Les 2 Compteurs Sources — Cartes haute lisibilité téléphone */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
         {meters.map((meter) => {
           const latest = latestByMeterId.get(meter.id);
@@ -451,39 +451,21 @@ export function SourceMetersView({
           return (
             <div
               key={meter.id}
-              className="bg-white rounded-2xl border border-slate-200/80 shadow-control p-4 flex flex-col justify-between gap-3.5"
+              className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-control overflow-hidden flex flex-col justify-between"
             >
               <div>
-                <div className="flex items-start justify-between gap-2">
+                <div className="bg-[#0F2942] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 py-3.5 text-white flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-medium text-slate-500">
+                    <p className="text-xs font-semibold text-slate-200">
                       {meter.libelle || `${t('sourceMeter')} ${meter.slot}`}
                     </p>
-                    <h2 className="text-lg font-bold text-[#16324F] font-mono-tabular mt-0.5 truncate">
-                      {meter.numeroCompteur
-                        ? `N° ${meter.numeroCompteur}`
-                        : t('numberMissing')}
+                    <h2 className="text-lg font-extrabold font-mono-tabular mt-0.5 truncate">
+                      {meter.numeroCompteur ? (
+                        `N° ${meter.numeroCompteur}`
+                      ) : (
+                        <span className="text-amber-300">{t('numberMissing')}</span>
+                      )}
                     </h2>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 mt-1 font-mono-tabular">
-                      <span>
-                        {t('startIndexLabel')}{' '}
-                        <strong className="text-slate-700">
-                          {meter.indexDepart ? `${meter.indexDepart} kWh` : t('toFill')}
-                        </strong>
-                      </span>
-                      <span>
-                        {t('startBalanceLabel')}{' '}
-                        <strong
-                          className={
-                            Number(meter.soldeDepart) < 0
-                              ? 'text-rose-700'
-                              : 'text-slate-700'
-                          }
-                        >
-                          {meter.soldeDepart} {t('currencyDa')}
-                        </strong>
-                      </span>
-                    </div>
                   </div>
 
                   {canEditTechnical && (
@@ -491,7 +473,7 @@ export function SourceMetersView({
                       type="button"
                       onClick={() => openMeterConfig(meter)}
                       aria-label={`${t('configure')} ${t('meterShort')} ${meter.slot}`}
-                      className="min-h-[40px] px-3 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                      className="min-h-[40px] px-3 rounded-xl border border-white/25 bg-white/10 text-xs font-semibold text-white hover:bg-white/20 inline-flex items-center gap-1.5 cursor-pointer shrink-0"
                     >
                       <Pencil className="w-3.5 h-3.5" />
                       <span>{meter.numeroCompteur ? t('settings') : t('configure')}</span>
@@ -499,82 +481,112 @@ export function SourceMetersView({
                   )}
                 </div>
 
-                {latest ? (
-                  <div className="mt-3 pt-3 border-t border-slate-100 space-y-2.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-semibold text-slate-800">
-                        {t('latestShort')} {t('quarterPrefix')}{latest.trimestre} {latest.annee} ·{' '}
-                        <span className="font-mono-tabular">
-                          {latest.consommationKwh} kWh
-                        </span>
-                      </span>
-                      <span
-                        className={`inline-flex items-center gap-1 font-semibold ${
-                          latest.estPaye ? 'text-emerald-700' : 'text-rose-700'
-                        }`}
+                <div className="p-4 space-y-3">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-700 dark:text-slate-300 font-mono-tabular">
+                    <span>
+                      {t('startIndexLabel')}{' '}
+                      <strong className={meter.indexDepart ? 'text-[#0F2942] dark:text-slate-100' : 'text-amber-800 dark:text-amber-400'}>
+                        {meter.indexDepart ? `${meter.indexDepart} kWh` : t('toFill')}
+                      </strong>
+                    </span>
+                    <span>
+                      {t('startBalanceLabel')}{' '}
+                      <strong
+                        className={
+                          Number(meter.soldeDepart) < 0
+                            ? 'text-rose-700 dark:text-rose-400'
+                            : Number(meter.soldeDepart) > 0
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-[#0F2942] dark:text-slate-100'
+                        }
                       >
-                        {latest.estPaye ? (
-                          <CheckCircle2 className="w-3.5 h-3.5" />
-                        ) : (
-                          <Clock className="w-3.5 h-3.5" />
-                        )}
-                        {latest.estPaye ? t('paid') : t('unpaid')}
-                      </span>
-                    </div>
-
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-between text-xs text-slate-600">
-                        <span>
-                          {t('recovered')}{' '}
-                          <strong className="font-mono-tabular text-[#16324F]">
-                            {latest.montantRecupere} {t('currencyDa')}
-                          </strong>
-                        </span>
-                        <span className="font-mono-tabular">
-                          {t('billLabel')} {latest.montantFacture} {t('currencyDa')}
-                        </span>
-                      </div>
-                      <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all ${
-                            pct >= 100 ? 'bg-emerald-600' : 'bg-[#16324F]'
-                          }`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>
-                        {t('indexWord')}{' '}
-                        <span className="font-mono-tabular">
-                          {latest.ancienIndex} → {latest.nouveauIndex}
-                        </span>
-                      </span>
-                      {latest.prochainReleve && (
-                        <span>
-                          {t('nextReading')}{' '}
-                          <strong className="font-mono-tabular text-slate-700">
-                            {formatShortFrDate(latest.prochainReleve)}
-                          </strong>
-                        </span>
-                      )}
-                    </div>
+                        {meter.soldeDepart} {t('currencyDa')}
+                      </strong>
+                    </span>
                   </div>
-                ) : (
-                  <p className="mt-3 pt-3 border-t border-slate-100 text-xs text-slate-500">
-                    {t('noQuarterSaved')}
-                  </p>
-                )}
+
+                  {latest ? (
+                    <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800 space-y-2.5">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-bold text-[#0F2942] dark:text-slate-100">
+                          {t('latestShort')} {t('quarterPrefix')}{latest.trimestre} {latest.annee} ·{' '}
+                          <span className="font-mono-tabular text-blue-700 dark:text-blue-400">
+                            {latest.consommationKwh} kWh
+                          </span>
+                        </span>
+                        <span
+                          className={`inline-flex items-center gap-1 font-bold ${
+                            latest.estPaye ? 'text-emerald-800 dark:text-emerald-400' : 'text-rose-800 dark:text-rose-400'
+                          }`}
+                        >
+                          {latest.estPaye ? (
+                            <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
+                          ) : (
+                            <Clock className="w-4 h-4 text-rose-700 dark:text-rose-400" />
+                          )}
+                          {latest.estPaye ? t('paid') : t('unpaid')}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300">
+                          <span>
+                            {t('recovered')}{' '}
+                            <strong className="font-mono-tabular text-[#0F2942] dark:text-slate-100">
+                              {latest.montantRecupere} {t('currencyDa')}
+                            </strong>
+                          </span>
+                          <span className="font-mono-tabular font-semibold text-slate-800 dark:text-slate-200">
+                            {t('billLabel')} {latest.montantFacture} {t('currencyDa')}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <div className="flex-1 h-2.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all ${
+                                pct >= 100 ? 'bg-emerald-600 dark:bg-emerald-500' : 'bg-blue-700 dark:bg-blue-500'
+                              }`}
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="text-xs font-extrabold font-mono-tabular text-[#0F2942] dark:text-slate-100 shrink-0">
+                            {pct}%
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-xs text-slate-700 dark:text-slate-300">
+                        <span>
+                          {t('indexWord')}{' '}
+                          <span className="font-mono-tabular font-semibold text-[#0F2942] dark:text-slate-100">
+                            {latest.ancienIndex} → {latest.nouveauIndex}
+                          </span>
+                        </span>
+                        {latest.prochainReleve && (
+                          <span>
+                            {t('nextReading')}{' '}
+                            <strong className="font-mono-tabular text-[#0F2942] dark:text-slate-100">
+                              {formatShortFrDate(latest.prochainReleve)}
+                            </strong>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="pt-3 border-t border-slate-200/80 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 font-medium">
+                      {t('noQuarterSaved')}
+                    </p>
+                  )}
+                </div>
               </div>
 
               {canModifyAny && (
-                <div className="flex gap-2">
+                <div className="px-4 pb-4">
                   {!meter.numeroCompteur ? (
                     <button
                       type="button"
                       onClick={() => openMeterConfig(meter)}
-                      className="w-full min-h-[44px] px-4 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] transition-colors cursor-pointer"
+                      className="w-full min-h-[44px] px-4 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-bold hover:bg-blue-800 dark:hover:bg-blue-500 transition-colors cursor-pointer"
                     >
                       {t('enterMeterNumBtn')}
                     </button>
@@ -582,7 +594,7 @@ export function SourceMetersView({
                     <button
                       type="button"
                       onClick={() => openNewReading(meter)}
-                      className="w-full min-h-[44px] px-4 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
+                      className="w-full min-h-[44px] px-4 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-bold hover:bg-blue-800 dark:hover:bg-blue-500 transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
                       <span>{t('newQuarterPrefill')}</span>
@@ -596,8 +608,8 @@ export function SourceMetersView({
       </div>
 
       {/* Filtres rapides trimestres */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-control p-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2">
-        <div className="grid grid-cols-3 sm:inline-flex items-center p-1 bg-slate-100 rounded-xl gap-0.5 w-full sm:w-auto">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-control p-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2">
+        <div className="grid grid-cols-3 sm:inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl gap-1 w-full sm:w-auto">
           {(
             [
               { key: 'TOUS', label: t('bothMeters') },
@@ -609,10 +621,10 @@ export function SourceMetersView({
               key={String(item.key)}
               type="button"
               onClick={() => setSlotFilter(item.key)}
-              className={`min-h-[36px] min-w-0 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-semibold transition-all truncate cursor-pointer ${
+              className={`min-h-[40px] min-w-0 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-bold transition-all truncate cursor-pointer ${
                 slotFilter === item.key
-                  ? 'bg-[#16324F] text-white shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-blue-700 dark:bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-[#0F2942] dark:hover:text-white'
               }`}
             >
               {item.label}
@@ -620,7 +632,7 @@ export function SourceMetersView({
           ))}
         </div>
 
-        <div className="grid grid-cols-3 sm:inline-flex items-center p-1 bg-slate-100 rounded-xl gap-0.5 w-full sm:w-auto">
+        <div className="grid grid-cols-3 sm:inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl gap-1 w-full sm:w-auto">
           {(
             [
               { key: 'TOUS', label: t('allReadings') },
@@ -632,10 +644,10 @@ export function SourceMetersView({
               key={item.key}
               type="button"
               onClick={() => setPaidFilter(item.key)}
-              className={`min-h-[36px] min-w-0 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-semibold transition-all truncate cursor-pointer ${
+              className={`min-h-[40px] min-w-0 px-2 sm:px-3 rounded-lg text-[11px] sm:text-xs font-bold transition-all truncate cursor-pointer ${
                 paidFilter === item.key
-                  ? 'bg-white text-[#16324F] shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-[#0F2942] dark:bg-blue-600 text-white shadow-sm'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-[#0F2942] dark:hover:text-white'
               }`}
             >
               {item.label}
@@ -645,47 +657,51 @@ export function SourceMetersView({
       </div>
 
       {/* Liste / Historique des trimestres */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 shadow-control overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 shadow-control overflow-hidden">
         {filteredReadings.length === 0 ? (
           <div className="p-8 text-center space-y-2">
-            <Gauge className="w-8 h-8 text-slate-300 mx-auto" />
-            <p className="text-sm font-medium text-slate-700">
+            <Gauge className="w-8 h-8 text-slate-400 dark:text-slate-500 mx-auto" />
+            <p className="text-sm font-semibold text-[#0F2942] dark:text-slate-100">
               {t('noReadingYet')}
             </p>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-600 dark:text-slate-400">
               {t('noReadingHint')}
             </p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-slate-200/80 dark:divide-slate-800">
             {filteredReadings.map((r) => {
               const resteNum = Number(r.resteARecuperer);
               return (
                 <div
                   key={r.id}
                   onClick={() => openExistingReading(r)}
-                  className="p-4 hover:bg-slate-50/80 active:bg-slate-100 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                  className={`p-4 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 ${
+                    !r.estPaye
+                      ? 'bg-rose-50/40 dark:bg-rose-950/25 hover:bg-rose-50/80 dark:hover:bg-rose-950/40 active:bg-rose-100/60 dark:active:bg-rose-950/50'
+                      : 'hover:bg-slate-50 dark:hover:bg-slate-800/60 active:bg-slate-100 dark:active:bg-slate-800'
+                  }`}
                 >
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2 text-sm">
-                      <span className="font-bold text-[#16324F] font-mono-tabular">
+                      <span className="font-extrabold text-[#0F2942] dark:text-slate-100 font-mono-tabular">
                         {t('quarterPrefix')}{r.trimestre} {r.annee}
                       </span>
-                      <span className="text-slate-400">·</span>
-                      <span className="font-semibold text-slate-800">
+                      <span className="text-slate-400 dark:text-slate-500">·</span>
+                      <span className="font-bold text-slate-800 dark:text-slate-200">
                         {r.libelle}
                       </span>
                       {r.numeroCompteur && (
-                        <span className="text-xs font-mono-tabular text-slate-500">
+                        <span className="text-xs font-mono-tabular text-slate-600 dark:text-slate-400">
                           ({r.numeroCompteur})
                         </span>
                       )}
                     </div>
 
-                    <div className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <div className="text-xs text-slate-700 dark:text-slate-300 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span>
                         {t('indexWord')}{' '}
-                        <span className="font-mono-tabular font-medium text-slate-800">
+                        <span className="font-mono-tabular font-semibold text-[#0F2942] dark:text-slate-100">
                           {r.ancienIndex} → {r.nouveauIndex}
                         </span>{' '}
                         ({r.consommationKwh} kWh)
@@ -700,7 +716,7 @@ export function SourceMetersView({
                       )}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-3 text-[11px] pt-0.5">
+                    <div className="flex flex-wrap items-center gap-3 text-xs pt-0.5">
                       {r.photoFacture && (
                         <button
                           type="button"
@@ -711,7 +727,7 @@ export function SourceMetersView({
                               src: r.photoFacture,
                             });
                           }}
-                          className="inline-flex items-center gap-1 text-[#16324F] font-semibold hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-blue-700 dark:text-blue-400 font-bold hover:underline cursor-pointer"
                         >
                           <FileImage className="w-3.5 h-3.5" />
                           <span>{t('viewBill')}</span>
@@ -727,7 +743,7 @@ export function SourceMetersView({
                               src: r.photoQuittance,
                             });
                           }}
-                          className="inline-flex items-center gap-1 text-emerald-700 font-semibold hover:underline cursor-pointer"
+                          className="inline-flex items-center gap-1 text-emerald-800 dark:text-emerald-400 font-bold hover:underline cursor-pointer"
                         >
                           <Receipt className="w-3.5 h-3.5" />
                           <span>{t('viewReceipt')}</span>
@@ -736,26 +752,30 @@ export function SourceMetersView({
                     </div>
                   </div>
 
-                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                  <div className="flex sm:flex-col items-center sm:items-end justify-between gap-1 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-200/70 dark:border-slate-800">
                     <div className="text-end">
-                      <div className="text-sm font-bold text-[#16324F] font-mono-tabular">
+                      <div className="text-base font-extrabold text-[#0F2942] dark:text-slate-100 font-mono-tabular">
                         {r.montantFacture} {t('currencyDa')}
                       </div>
-                      <div className="text-[11px] font-mono-tabular text-slate-500">
+                      <div className="text-xs font-mono-tabular text-slate-700 dark:text-slate-300">
                         {t('recovered')} {r.montantRecupere} {t('currencyDa')}
-                        {resteNum > 0 ? ` (${t('restShort')} ${r.resteARecuperer})` : ''}
+                        {resteNum > 0 ? (
+                          <span className="text-amber-800 dark:text-amber-400 font-semibold">
+                            {' '}({t('restShort')} {r.resteARecuperer})
+                          </span>
+                        ) : null}
                       </div>
                     </div>
 
                     <span
-                      className={`inline-flex items-center gap-1 text-xs font-semibold ${
-                        r.estPaye ? 'text-emerald-700' : 'text-rose-700'
+                      className={`inline-flex items-center gap-1 text-xs font-bold ${
+                        r.estPaye ? 'text-emerald-800 dark:text-emerald-400' : 'text-rose-800 dark:text-rose-400'
                       }`}
                     >
                       {r.estPaye ? (
-                        <CheckCircle2 className="w-3.5 h-3.5" />
+                        <CheckCircle2 className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
                       ) : (
-                        <AlertTriangle className="w-3.5 h-3.5" />
+                        <AlertTriangle className="w-4 h-4 text-rose-700 dark:text-rose-400" />
                       )}
                       {r.estPaye ? t('paid') : t('unpaid')}
                     </span>
@@ -770,16 +790,16 @@ export function SourceMetersView({
       {/* Modal de configuration rapide du numéro de compteur source */}
       {editingMeter && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/50 backdrop-blur-xs overflow-hidden"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs overflow-hidden"
           role="dialog"
           aria-modal="true"
           aria-label={`${t('configure')} ${t('sourceMeter')} ${editingMeter.slot}`}
         >
           <form
             onSubmit={handleSaveMeterConfig}
-            className="w-full max-w-full sm:max-w-md max-h-[90dvh] bg-white rounded-t-3xl sm:rounded-2xl shadow-elevated-modal flex flex-col overflow-hidden animate-panel-enter"
+            className="w-full max-w-full sm:max-w-md max-h-[90dvh] bg-white dark:bg-slate-900 dark:border dark:border-slate-800 rounded-t-3xl sm:rounded-2xl shadow-elevated-modal flex flex-col overflow-hidden animate-panel-enter"
           >
-            <div className="shrink-0 bg-[#16324F] px-4 sm:px-5 pt-2.5 pb-3.5 sm:py-3.5 text-white">
+            <div className="shrink-0 bg-[#0F2942] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 sm:px-5 pt-2.5 pb-3.5 sm:py-3.5 text-white">
               <div className="sm:hidden w-10 h-1.5 bg-white/30 rounded-full mx-auto mb-2.5" />
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold">
@@ -796,9 +816,9 @@ export function SourceMetersView({
               </div>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-4 sm:p-5 space-y-4">
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-4 sm:p-5 space-y-4 bg-white dark:bg-slate-900">
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                   {t('sonelgazMeterNum')}
                 </label>
                 <input
@@ -807,12 +827,12 @@ export function SourceMetersView({
                   value={meterNumeroInput}
                   onChange={(e) => setMeterNumeroInput(e.target.value)}
                   placeholder="10948271"
-                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 text-base font-bold font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-base font-bold font-mono-tabular text-[#0F2942] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-700 dark:focus:border-blue-400"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                   {t('startIndexT1Hint')}
                 </label>
                 <input
@@ -821,23 +841,23 @@ export function SourceMetersView({
                   value={meterIndexDepartInput}
                   onChange={(e) => setMeterIndexDepartInput(e.target.value)}
                   placeholder="12400"
-                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 text-sm font-bold font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-sm font-bold font-mono-tabular text-[#0F2942] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-700 dark:focus:border-blue-400"
                 />
               </div>
 
               <div>
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <label className="text-xs font-semibold text-slate-700">
+                  <label className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                     {t('startSonelgazBal')}
                   </label>
-                  <div className="inline-flex p-0.5 bg-slate-100 rounded-lg">
+                  <div className="inline-flex p-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg">
                     <button
                       type="button"
                       onClick={() => setMeterSoldeSign('dette')}
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
                         meterSoldeSign === 'dette'
                           ? 'bg-rose-700 text-white'
-                          : 'text-slate-600'
+                          : 'text-slate-700 dark:text-slate-300'
                       }`}
                     >
                       {t('debtMinus')}
@@ -845,10 +865,10 @@ export function SourceMetersView({
                     <button
                       type="button"
                       onClick={() => setMeterSoldeSign('avance')}
-                      className={`px-2 py-0.5 rounded-md text-[11px] font-semibold cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
                         meterSoldeSign === 'avance'
                           ? 'bg-emerald-700 text-white'
-                          : 'text-slate-600'
+                          : 'text-slate-700 dark:text-slate-300'
                       }`}
                     >
                       {t('advancePlus')}
@@ -861,12 +881,12 @@ export function SourceMetersView({
                   value={meterSoldeAmt}
                   onChange={(e) => setMeterSoldeAmt(e.target.value)}
                   placeholder="0"
-                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 text-sm font-mono-tabular focus:outline-none focus:border-[#16324F]"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-sm font-mono-tabular text-[#0F2942] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-700 dark:focus:border-blue-400"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
                   {t('labelOpt')}
                 </label>
                 <input
@@ -874,23 +894,23 @@ export function SourceMetersView({
                   value={meterLibelleInput}
                   onChange={(e) => setMeterLibelleInput(e.target.value)}
                   placeholder={`${t('sourceMeter')} ${editingMeter.slot}`}
-                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-[#16324F]"
+                  className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-sm text-[#0F2942] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-blue-700 dark:focus:border-blue-400"
                 />
               </div>
             </div>
 
-            <div className="shrink-0 px-4 sm:px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex gap-3 justify-end">
+            <div className="shrink-0 px-4 sm:px-5 py-3.5 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-200 dark:border-slate-800 flex gap-3 justify-end">
               <button
                 type="button"
                 onClick={() => setEditingMeter(null)}
-                className="flex-1 sm:flex-none min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[44px] px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 {t('cancel')}
               </button>
               <button
                 type="submit"
                 disabled={savingMeter}
-                className="flex-1 sm:flex-none min-h-[44px] px-5 rounded-xl bg-[#16324F] text-white text-sm font-semibold hover:bg-[#1E4266] disabled:opacity-50 cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[44px] px-5 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-sm font-semibold hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
               >
                 {savingMeter ? t('saving') : t('save')}
               </button>
@@ -902,20 +922,20 @@ export function SourceMetersView({
       {/* Bottom Sheet / Drawer : Relevé trimestriel complet */}
       {drawerOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-slate-900/50 backdrop-blur-xs overflow-hidden"
+          className="fixed inset-0 z-50 flex items-end sm:items-stretch sm:justify-end bg-slate-900/50 dark:bg-black/70 backdrop-blur-xs overflow-hidden"
           role="dialog"
           aria-modal="true"
           aria-label={t('quarterFollowupSub')}
         >
           <form
             onSubmit={handleSaveReading}
-            className="w-full max-w-full sm:max-w-lg bg-white h-[90dvh] sm:h-full rounded-t-3xl sm:rounded-none flex flex-col overflow-hidden shadow-elevated-drawer animate-drawer-enter"
+            className="w-full max-w-full sm:max-w-lg bg-white dark:bg-slate-900 dark:border-s dark:border-slate-800 h-[90dvh] sm:h-full rounded-t-3xl sm:rounded-none flex flex-col overflow-hidden shadow-elevated-drawer animate-drawer-enter"
           >
-            <div className="bg-[#16324F] px-4 sm:px-5 pt-2.5 pb-4 sm:py-4 text-white shrink-0">
+            <div className="bg-[#0F2942] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 sm:px-5 pt-2.5 pb-4 sm:py-4 text-white shrink-0">
               <div className="sm:hidden w-10 h-1.5 bg-white/30 rounded-full mx-auto mb-2.5" />
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="text-xs text-sky-200/90">
+                  <p className="text-xs text-slate-200">
                     {t('quarterFollowupSub')}
                   </p>
                   <h3 className="text-lg font-bold">
@@ -935,9 +955,9 @@ export function SourceMetersView({
               </div>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-4 sm:p-5 space-y-5 bg-[#F4F6F9]">
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-4 sm:p-5 space-y-5 bg-[#EEF2F6] dark:bg-slate-950">
               {/* Compteur + Trimestre */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 space-y-3">
                 <div className="grid grid-cols-2 gap-2">
                   {meters.map((m) => (
                     <button
@@ -947,8 +967,8 @@ export function SourceMetersView({
                       onClick={() => handleMeterSwitchInForm(m.id)}
                       className={`min-h-[44px] px-3 rounded-xl text-start transition-all border cursor-pointer disabled:opacity-80 ${
                         formMeterId === m.id
-                          ? 'bg-[#16324F] text-white border-[#16324F]'
-                          : 'bg-slate-50 text-slate-800 border-slate-200'
+                          ? 'bg-blue-700 dark:bg-blue-600 text-white border-blue-700 dark:border-blue-500'
+                          : 'bg-slate-50 dark:bg-slate-800 text-[#0F2942] dark:text-slate-100 border-slate-300 dark:border-slate-700'
                       }`}
                     >
                       <div className="text-xs font-bold">
@@ -956,7 +976,7 @@ export function SourceMetersView({
                       </div>
                       <div
                         className={`text-[11px] font-mono-tabular truncate ${
-                          formMeterId === m.id ? 'text-sky-200' : 'text-slate-500'
+                          formMeterId === m.id ? 'text-sky-200' : 'text-slate-500 dark:text-slate-400'
                         }`}
                       >
                         {m.numeroCompteur || t('noNumberDefined')}
@@ -967,7 +987,7 @@ export function SourceMetersView({
 
                 <div className="grid grid-cols-5 gap-2">
                   <div className="col-span-2">
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                       {t('yearLabel')}
                     </label>
                     <input
@@ -977,14 +997,14 @@ export function SourceMetersView({
                       disabled={!canEditTechnical}
                       value={formAnnee}
                       onChange={(e) => setFormAnnee(Number(e.target.value))}
-                      className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 text-sm font-bold font-mono-tabular bg-white"
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-slate-100 font-mono-tabular bg-white dark:bg-slate-950/70"
                     />
                   </div>
                   <div className="col-span-3">
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                       {t('quarterLabel')}
                     </label>
-                    <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 rounded-xl">
+                    <div className="grid grid-cols-4 gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
                       {([1, 2, 3, 4] as const).map((q) => (
                         <button
                           key={q}
@@ -993,8 +1013,8 @@ export function SourceMetersView({
                           onClick={() => setFormTrimestre(q)}
                           className={`min-h-[34px] rounded-lg text-xs font-bold transition-all cursor-pointer ${
                             formTrimestre === q
-                              ? 'bg-[#16324F] text-white shadow-sm'
-                              : 'text-slate-600'
+                              ? 'bg-[#16324F] dark:bg-blue-600 text-white shadow-sm'
+                              : 'text-slate-600 dark:text-slate-300'
                           }`}
                         >
                           {t('quarterPrefix')}{q}
@@ -1006,9 +1026,9 @@ export function SourceMetersView({
               </div>
 
               {/* Photo de la facture + Lecture automatique IA */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#16324F]">
+                  <span className="text-xs font-bold text-[#16324F] dark:text-slate-100">
                     {t('billPhotoTitle')}
                   </span>
                   {formPhotoFacture && canModifyAny && (
@@ -1016,7 +1036,7 @@ export function SourceMetersView({
                       type="button"
                       disabled={scanningDoc !== null}
                       onClick={() => handleSmartScan('facture')}
-                      className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-xl bg-sky-50 border border-sky-200 text-[#16324F] text-xs font-semibold hover:bg-sky-100 disabled:opacity-50 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-sky-800/70 text-[#16324F] dark:text-sky-300 text-xs font-semibold hover:bg-sky-100 dark:hover:bg-sky-950/80 disabled:opacity-50 cursor-pointer"
                     >
                       <Sparkles className="w-3.5 h-3.5" />
                       <span>
@@ -1039,11 +1059,11 @@ export function SourceMetersView({
                           src: formPhotoFacture,
                         })
                       }
-                      className="w-full max-h-48 object-cover rounded-xl border border-slate-200 cursor-pointer"
+                      className="w-full max-h-48 object-cover rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer"
                     />
                     {canModifyAny && (
                       <div className="flex items-center justify-between text-xs">
-                        <label className="text-[#16324F] font-semibold cursor-pointer hover:underline">
+                        <label className="text-[#16324F] dark:text-blue-400 font-semibold cursor-pointer hover:underline">
                           {t('replacePhoto')}
                           <input
                             type="file"
@@ -1058,7 +1078,7 @@ export function SourceMetersView({
                         <button
                           type="button"
                           onClick={() => setFormPhotoFacture('')}
-                          className="text-rose-700 font-medium cursor-pointer"
+                          className="text-rose-700 dark:text-rose-400 font-medium cursor-pointer"
                         >
                           {t('removePhoto')}
                         </button>
@@ -1066,7 +1086,7 @@ export function SourceMetersView({
                     )}
                   </div>
                 ) : canModifyAny ? (
-                  <label className="flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs font-semibold text-[#16324F] hover:bg-slate-100 cursor-pointer">
+                  <label className="flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-xs font-semibold text-[#16324F] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
                     <Camera className="w-4 h-4" />
                     <span>{t('takeOrPickBill')}</span>
                     <input
@@ -1080,18 +1100,18 @@ export function SourceMetersView({
                     />
                   </label>
                 ) : (
-                  <p className="text-xs text-slate-400">{t('noPhotoAttached')}</p>
+                  <p className="text-xs text-slate-400 dark:text-slate-500">{t('noPhotoAttached')}</p>
                 )}
               </div>
 
               {/* Index & Consommation + Montant & Dates */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3.5">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#16324F]">
+                  <span className="text-xs font-bold text-[#16324F] dark:text-slate-100">
                     {t('indexAndBilling')}
                   </span>
                   {computedConso !== null && (
-                    <span className="text-xs font-bold text-emerald-700 font-mono-tabular">
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-400 font-mono-tabular">
                       {t('consoLabel')} {computedConso} kWh
                     </span>
                   )}
@@ -1100,13 +1120,13 @@ export function SourceMetersView({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <div className="flex items-center justify-between gap-1 mb-1">
-                      <label className="text-[11px] font-semibold text-slate-600">
+                      <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                         {t('oldIndex')}
                       </label>
                       {!editingReadingId && formAncienIndex && (
                         <span
                           title={t('autoPrevHint')}
-                          className="px-1.5 py-0.5 rounded bg-sky-50 border border-sky-200 text-[10px] font-semibold text-[#16324F]"
+                          className="px-1.5 py-0.5 rounded bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800/70 text-[10px] font-semibold text-[#16324F] dark:text-sky-300"
                         >
                           {t('autoRolledLabel')}
                         </span>
@@ -1120,11 +1140,11 @@ export function SourceMetersView({
                       value={formAncienIndex}
                       onChange={(e) => setFormAncienIndex(e.target.value)}
                       placeholder="12400"
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 text-sm font-bold font-mono-tabular bg-slate-50"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular bg-slate-50 dark:bg-slate-950/70"
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                       {t('newIndex')}
                     </label>
                     <input
@@ -1135,13 +1155,13 @@ export function SourceMetersView({
                       value={formNouveauIndex}
                       onChange={(e) => setFormNouveauIndex(e.target.value)}
                       placeholder="15820"
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 text-sm font-bold font-mono-tabular bg-white"
+                      className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular bg-white dark:bg-slate-950/70"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     {t('billAmountDa')}
                   </label>
                   <input
@@ -1152,13 +1172,13 @@ export function SourceMetersView({
                     value={formMontantFacture}
                     onChange={(e) => setFormMontantFacture(e.target.value)}
                     placeholder="24500.00"
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 text-base font-bold font-mono-tabular bg-white"
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-base font-bold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular bg-white dark:bg-slate-950/70"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600 mb-1">
+                    <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                       <Calendar className="w-3 h-3" />
                       <span>{t('readingDate')}</span>
                     </label>
@@ -1171,11 +1191,11 @@ export function SourceMetersView({
                         setFormDateReleve(val);
                         if (val) setFormProchainReleve(addMonthsIso(val, 3));
                       }}
-                      className="w-full min-h-[42px] px-2.5 rounded-xl border border-slate-200 text-xs font-mono-tabular bg-white"
+                      className="w-full min-h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 font-mono-tabular bg-white dark:bg-slate-950/70"
                     />
                   </div>
                   <div>
-                    <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600 mb-1">
+                    <label className="flex items-center gap-1 text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                       <Calendar className="w-3 h-3" />
                       <span>{t('nextReading3m')}</span>
                     </label>
@@ -1184,25 +1204,25 @@ export function SourceMetersView({
                       disabled={!canEditTechnical}
                       value={formProchainReleve}
                       onChange={(e) => setFormProchainReleve(e.target.value)}
-                      className="w-full min-h-[42px] px-2.5 rounded-xl border border-slate-200 text-xs font-mono-tabular bg-white"
+                      className="w-full min-h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 font-mono-tabular bg-white dark:bg-slate-950/70"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Suivi financier : Montant récupéré + Payé ou pas + Photo quittance */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3.5">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-bold text-[#16324F]">
+                  <span className="text-xs font-bold text-[#16324F] dark:text-slate-100">
                     {t('recoveryAndPayment')}
                   </span>
                   {Number(computedReste) > 0 ? (
-                    <span className="text-xs font-semibold text-amber-700 font-mono-tabular">
+                    <span className="text-xs font-semibold text-amber-700 dark:text-amber-400 font-mono-tabular">
                       {t('restDa')} {computedReste} {t('currencyDa')}
                     </span>
                   ) : (
                     Number(formMontantFacture) > 0 && (
-                      <span className="text-xs font-semibold text-emerald-700">
+                      <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                         {t('covered100')}
                       </span>
                     )
@@ -1211,14 +1231,14 @@ export function SourceMetersView({
 
                 <div>
                   <div className="flex items-center justify-between mb-1">
-                    <label className="text-[11px] font-semibold text-slate-600">
+                    <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                       {t('recoveredAmountDa')}
                     </label>
                     {canEditFinance && Number(formMontantFacture) > 0 && (
                       <button
                         type="button"
                         onClick={() => setFormMontantRecupere(formMontantFacture)}
-                        className="text-[11px] font-semibold text-[#16324F] hover:underline cursor-pointer"
+                        className="text-[11px] font-semibold text-[#16324F] dark:text-blue-400 hover:underline cursor-pointer"
                       >
                         {t('allRecovered')} ({formMontantFacture})
                       </button>
@@ -1231,15 +1251,15 @@ export function SourceMetersView({
                     value={formMontantRecupere}
                     onChange={(e) => setFormMontantRecupere(e.target.value)}
                     placeholder="0.00"
-                    className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 text-sm font-bold font-mono-tabular bg-white disabled:bg-slate-50"
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 font-mono-tabular bg-white dark:bg-slate-950/70 disabled:bg-slate-50 dark:disabled:bg-slate-800/50"
                   />
                 </div>
 
                 <div>
-                  <span className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  <span className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     {t('billPaidQuestion')}
                   </span>
-                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
+                  <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl">
                     <button
                       type="button"
                       disabled={!canEditFinance}
@@ -1247,7 +1267,7 @@ export function SourceMetersView({
                       className={`min-h-[40px] rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         !formEstPaye
                           ? 'bg-rose-700 text-white shadow-sm'
-                          : 'text-slate-600'
+                          : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {t('unpaid')}
@@ -1262,7 +1282,7 @@ export function SourceMetersView({
                       className={`min-h-[40px] rounded-lg text-xs font-bold transition-all cursor-pointer ${
                         formEstPaye
                           ? 'bg-emerald-700 text-white shadow-sm'
-                          : 'text-slate-600'
+                          : 'text-slate-600 dark:text-slate-300'
                       }`}
                     >
                       {t('paid')}
@@ -1272,7 +1292,7 @@ export function SourceMetersView({
 
                 {formEstPaye && (
                   <div>
-                    <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                       {t('paymentDate')}
                     </label>
                     <input
@@ -1280,14 +1300,14 @@ export function SourceMetersView({
                       disabled={!canEditFinance}
                       value={formDatePaiement}
                       onChange={(e) => setFormDatePaiement(e.target.value)}
-                      className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 text-xs font-mono-tabular bg-white"
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 font-mono-tabular bg-white dark:bg-slate-950/70"
                     />
                   </div>
                 )}
 
                 <div className="space-y-2 pt-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold text-slate-600">
+                    <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
                       {t('receiptPhotoTitle')}
                     </span>
                     {formPhotoQuittance && canEditFinance && (
@@ -1295,7 +1315,7 @@ export function SourceMetersView({
                         type="button"
                         disabled={scanningDoc !== null}
                         onClick={() => handleSmartScan('quittance')}
-                        className="inline-flex items-center gap-1 min-h-[30px] px-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold cursor-pointer"
+                        className="inline-flex items-center gap-1 min-h-[30px] px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer"
                       >
                         <Sparkles className="w-3 h-3" />
                         <span>
@@ -1318,11 +1338,11 @@ export function SourceMetersView({
                             src: formPhotoQuittance,
                           })
                         }
-                        className="w-full max-h-44 object-cover rounded-xl border border-slate-200 cursor-pointer"
+                        className="w-full max-h-44 object-cover rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer"
                       />
                       {canEditFinance && (
                         <div className="flex items-center justify-between text-xs">
-                          <label className="text-[#16324F] font-semibold cursor-pointer hover:underline">
+                          <label className="text-[#16324F] dark:text-blue-400 font-semibold cursor-pointer hover:underline">
                             {t('replacePhoto')}
                             <input
                               type="file"
@@ -1340,7 +1360,7 @@ export function SourceMetersView({
                           <button
                             type="button"
                             onClick={() => setFormPhotoQuittance('')}
-                            className="text-rose-700 font-medium cursor-pointer"
+                            className="text-rose-700 dark:text-rose-400 font-medium cursor-pointer"
                           >
                             {t('removePhoto')}
                           </button>
@@ -1348,7 +1368,7 @@ export function SourceMetersView({
                       )}
                     </div>
                   ) : canEditFinance ? (
-                    <label className="flex items-center justify-center gap-2 min-h-[46px] px-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-xs font-semibold text-[#16324F] hover:bg-slate-100 cursor-pointer">
+                    <label className="flex items-center justify-center gap-2 min-h-[46px] px-4 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 text-xs font-semibold text-[#16324F] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">
                       <Receipt className="w-4 h-4" />
                       <span>{t('takeOrPickReceipt')}</span>
                       <input
@@ -1362,12 +1382,12 @@ export function SourceMetersView({
                       />
                     </label>
                   ) : (
-                    <p className="text-xs text-slate-400">{t('noReceiptAttached')}</p>
+                    <p className="text-xs text-slate-400 dark:text-slate-500">{t('noReceiptAttached')}</p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
                     {t('noteOptional')}
                   </label>
                   <input
@@ -1376,7 +1396,7 @@ export function SourceMetersView({
                     value={formNotes}
                     onChange={(e) => setFormNotes(e.target.value)}
                     placeholder={t('noteAgencyPlaceholder')}
-                    className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 text-xs bg-white"
+                    className="w-full min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 bg-white dark:bg-slate-950/70"
                   />
                 </div>
               </div>
@@ -1387,28 +1407,28 @@ export function SourceMetersView({
                     <button
                       type="button"
                       onClick={() => setConfirmDeleteId(editingReadingId)}
-                      className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 hover:underline cursor-pointer"
+                      className="inline-flex items-center gap-1.5 text-xs font-medium text-rose-700 dark:text-rose-400 hover:underline cursor-pointer"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                       <span>{t('deleteReadingBtn')}</span>
                     </button>
                   ) : (
-                    <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-2">
-                      <span className="text-xs text-rose-900">
+                    <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/45 border border-rose-200 dark:border-rose-800/70 flex items-center justify-between gap-2">
+                      <span className="text-xs text-rose-900 dark:text-rose-200">
                         {t('confirmDeleteQuestion')}
                       </span>
                       <div className="flex gap-2">
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteId(null)}
-                          className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs cursor-pointer"
                         >
                           {t('no')}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteReading(editingReadingId)}
-                          className="px-3 py-1.5 rounded-lg bg-rose-700 text-white text-xs font-semibold cursor-pointer"
+                          className="px-3 py-1.5 rounded-lg bg-rose-700 dark:bg-rose-600 text-white text-xs font-semibold cursor-pointer"
                         >
                           {t('delete')}
                         </button>
@@ -1420,11 +1440,11 @@ export function SourceMetersView({
             </div>
 
             {/* Pied fixe toujours accessible au pouce */}
-            <div className="shrink-0 px-5 py-3.5 bg-white border-t border-slate-200 flex items-center gap-3">
+            <div className="shrink-0 px-5 py-3.5 bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setDrawerOpen(false)}
-                className="flex-1 min-h-[44px] px-4 rounded-xl border border-slate-200 bg-white text-slate-700 text-sm font-medium cursor-pointer"
+                className="flex-1 min-h-[44px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 {canModifyAny ? t('cancel') : t('close')}
               </button>
@@ -1432,7 +1452,7 @@ export function SourceMetersView({
                 <button
                   type="submit"
                   disabled={savingReading}
-                  className="flex-1 min-h-[44px] px-5 rounded-xl bg-[#16324F] text-white text-sm font-semibold hover:bg-[#1E4266] disabled:opacity-50 cursor-pointer"
+                  className="flex-1 min-h-[44px] px-5 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-sm font-semibold hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
                 >
                   {savingReading ? t('saving') : t('save')}
                 </button>

@@ -1,10 +1,19 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
     --font-display: 'Plus Jakarta Sans', system-ui, sans-serif;
     --font-body: 'DM Sans', system-ui, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
   }
 
   html,
@@ -16,13 +25,40 @@
 
   body {
     font-family: var(--font-body);
-    background-color: #f4f6f9;
+    background-color: #eef2f6;
     color: #0f172a;
     -webkit-font-smoothing: antialiased;
   }
 
+  html.dark body {
+    background-color: #090e1a;
+    color: #f1f5f9;
+  }
+
   h1, h2, h3, h4 {
     font-family: var(--font-display);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid #1d4ed8;
+    outline-offset: 2px;
+  }
+
+  html.dark button:focus-visible,
+  html.dark a:focus-visible,
+  html.dark input:focus-visible,
+  html.dark select:focus-visible,
+  html.dark textarea:focus-visible {
+    outline: 2px solid #60a5fa;
+    outline-offset: 2px;
+  }
+
+  .pb-safe {
+    padding-bottom: max(0.25rem, env(safe-area-inset-bottom));
   }
 
   .font-mono-tabular {
@@ -36,20 +72,42 @@
       0 8px 20px -8px rgba(15, 41, 66, 0.12);
   }
 
+  html.dark .shadow-elevated-modal {
+    box-shadow:
+      0 24px 56px -14px rgba(0, 0, 0, 0.65),
+      0 8px 20px -8px rgba(0, 0, 0, 0.45);
+  }
+
   .shadow-elevated-drawer {
     box-shadow:
       -18px 0 48px -14px rgba(15, 41, 66, 0.22),
       -4px 0 14px -4px rgba(15, 41, 66, 0.08);
   }
 
+  html.dark .shadow-elevated-drawer {
+    box-shadow:
+      -18px 0 48px -14px rgba(0, 0, 0, 0.65),
+      -4px 0 14px -4px rgba(0, 0, 0, 0.4);
+  }
+
   .shadow-control {
     box-shadow: 0 1px 2px 0 rgba(15, 41, 66, 0.05);
+  }
+
+  html.dark .shadow-control {
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.35);
   }
 
   .shadow-elevated-table {
     box-shadow:
       0 18px 42px -18px rgba(15, 41, 66, 0.16),
       0 4px 14px -4px rgba(15, 41, 66, 0.06);
+  }
+
+  html.dark .shadow-elevated-table {
+    box-shadow:
+      0 18px 42px -18px rgba(0, 0, 0, 0.55),
+      0 4px 14px -4px rgba(0, 0, 0, 0.35);
   }
 
   @keyframes panelEnter {

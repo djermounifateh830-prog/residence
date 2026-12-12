@@ -30,6 +30,8 @@ import {
 import {
   hashPassword,
   normalizeIdentifier,
+  SESSION_TTL_DEFAULT_SECONDS,
+  SESSION_TTL_REMEMBER_SECONDS,
   signSessionToken,
   verifyPassword,
 } from '../lib/auth-security.ts';
@@ -38,8 +40,27 @@ import {
   BlocRange,
   deriveBlocRanges,
   detectBlocFromNumero,
+  isApartmentConfigured,
   suggestFloorFromNumero,
 } from '../lib/residence.ts';
+
+function assertApartmentConfigured(apt: {
+  numero: string;
+  occupantNom?: string | null;
+  telephone?: string | null;
+}) {
+  if (!isApartmentConfigured(apt)) {
+    throw new Error(
+      `Action impossible : renseignez d'abord le nom du propriétaire et le téléphone de l'appartement N° ${apt.numero}.`
+    );
+  }
+}
+
+function delegateRoleForBloc(bloc: string): 'delegue_a' | 'delegue_b' | 'delegue_c' {
+  if (bloc === 'B') return 'delegue_b';
+  if (bloc === 'C') return 'delegue_c';
+  return 'delegue_a';
+}
 
 const VALID_BLOCS = ['A', 'B', 'C'] as const;
 
@@ -436,18 +457,19 @@ export async function ensureApartments29To64(actor?: {
     const missingOccupants: Array<typeof users.$inferInsert> = [];
     for (const apt of allApartments) {
       if (!existingUsernames.has(apt.numero)) {
+        const configured = isApartmentConfigured(apt);
         missingOccupants.push({
           uid: `apt:${apt.numero}`,
           username: apt.numero,
-          phone: '',
+          phone: apt.telephone.trim(),
           email: '',
-          displayName: `Appartement ${apt.numero}`,
+          displayName: apt.occupantNom.trim() || `Appartement ${apt.numero}`,
           passwordHash: hashPassword(apt.numero),
           mustChangePassword: true,
           role: 'occupant',
           apartmentId: apt.id,
           canViewDetailedBalances: false,
-          isActive: true,
+          isActive: configured,
         });
       }
     }
@@ -457,7 +479,7 @@ export async function ensureApartments29To64(actor?: {
     }
   } catch (error) {
     console.error('Database query failed in ensureApartments29To64:', error);
-    throw new Error('Impossible d’initialiser les 35 appartements.', {
+    throw new Error('Impossible d’initialiser les 36 appartements.', {
       cause: error,
     });
   }
@@ -465,7 +487,8 @@ export async function ensureApartments29To64(actor?: {
 
 export async function loginWithCredentials(
   identifierRaw: string,
-  password: string
+  password: string,
+  rememberMe = false
 ): Promise<{ token: string; user: DbUser }> {
   const cleanId = normalizeIdentifier(identifierRaw);
   if (!cleanId || !password) {
@@ -483,16 +506,38 @@ export async function loginWithCredentials(
     if (!found || !found.passwordHash) {
       throw new Error('Identifiant ou mot de passe incorrect.');
     }
-    if (!found.isActive) {
-      throw new Error('Compte désactivé. Contactez un administrateur.');
-    }
 
     const ok = verifyPassword(password, found.passwordHash);
     if (!ok) {
       throw new Error('Identifiant ou mot de passe incorrect.');
     }
 
-    const token = signSessionToken(found.uid);
+    if (found.role !== 'super_admin') {
+      if (found.apartmentId) {
+        const [apt] = await db
+          .select()
+          .from(apartments)
+          .where(eq(apartments.id, found.apartmentId));
+        if (!apt || !isApartmentConfigured(apt)) {
+          throw new Error(
+            `Accès non activé : renseignez d'abord les informations de l'appartement N° ${apt?.numero ?? cleanId} (propriétaire et téléphone).`
+          );
+        }
+      } else if (found.role === 'occupant') {
+        throw new Error(
+          "Accès non activé : cet appartement n'est pas encore configuré."
+        );
+      }
+    }
+
+    if (!found.isActive) {
+      throw new Error('Compte désactivé. Contactez un administrateur.');
+    }
+
+    const ttl = rememberMe
+      ? SESSION_TTL_REMEMBER_SECONDS
+      : SESSION_TTL_DEFAULT_SECONDS;
+    const token = signSessionToken(found.uid, ttl);
     return { token, user: toSafeUser(found) };
   } catch (error) {
     if (error instanceof Error && !error.message.startsWith('Database')) {
@@ -508,6 +553,7 @@ export async function bootstrapSuperAdmin(params: {
   displayName: string;
   password: string;
   installCode?: string;
+  rememberMe?: boolean;
 }): Promise<{ token: string; user: DbUser }> {
   const cleanPhone = normalizeIdentifier(params.phone);
   const cleanName = params.displayName.trim();
@@ -565,7 +611,10 @@ export async function bootstrapSuperAdmin(params: {
       `Création initiale du profil Super Admin (tél: ${cleanPhone}).`
     );
 
-    const token = signSessionToken(created.uid);
+    const ttl = params.rememberMe
+      ? SESSION_TTL_REMEMBER_SECONDS
+      : SESSION_TTL_DEFAULT_SECONDS;
+    const token = signSessionToken(created.uid, ttl);
     return { token, user: toSafeUser(created) };
   } catch (error) {
     if (error instanceof Error && !error.message.startsWith('Database')) {
@@ -653,10 +702,29 @@ export async function createStaffAccount(
     throw new Error('Profil responsable invalide.');
   }
 
-  const forcedBloc = getDelegateBlocForRole(params.role);
-  const resolvedBlocReferent = forcedBloc ?? (params.blocReferent ?? null);
+  let resolvedRole: string = params.role;
+  let resolvedBlocReferent: 'A' | 'B' | 'C' | null = null;
+  let linkedAptName = '';
 
   try {
+    if (params.apartmentId) {
+      const [apt] = await db
+        .select()
+        .from(apartments)
+        .where(eq(apartments.id, params.apartmentId));
+      if (!apt) {
+        throw new Error('Appartement introuvable.');
+      }
+      assertApartmentConfigured(apt);
+      linkedAptName = apt.occupantNom.trim();
+      if (getDelegateBlocForRole(resolvedRole) !== null) {
+        resolvedRole = delegateRoleForBloc(apt.bloc);
+        resolvedBlocReferent = apt.bloc as 'A' | 'B' | 'C';
+      }
+    } else if (getDelegateBlocForRole(resolvedRole) !== null) {
+      resolvedBlocReferent = getDelegateBlocForRole(resolvedRole);
+    }
+
     const [conflict] = await db
       .select()
       .from(users)
@@ -673,10 +741,11 @@ export async function createStaffAccount(
         username: cleanPhone,
         phone: cleanPhone,
         email: '',
-        displayName: params.displayName.trim() || `${params.role} ${cleanPhone}`,
+        displayName:
+          params.displayName.trim() || linkedAptName || `${resolvedRole} ${cleanPhone}`,
         passwordHash: hashPassword(params.password),
         mustChangePassword: true,
-        role: params.role,
+        role: resolvedRole,
         blocReferent: resolvedBlocReferent,
         apartmentId: params.apartmentId ?? null,
         canViewDetailedBalances: true,
@@ -718,6 +787,17 @@ export async function resetUserPassword(
 
     if (!target) {
       throw new Error('Compte introuvable.');
+    }
+
+    if (target.role !== 'super_admin' && target.apartmentId) {
+      const [apt] = await db
+        .select()
+        .from(apartments)
+        .where(eq(apartments.id, target.apartmentId));
+      if (!apt) {
+        throw new Error('Appartement associé introuvable.');
+      }
+      assertApartmentConfigured(apt);
     }
 
     let nextPassword = customPassword?.trim() || '';
@@ -949,21 +1029,44 @@ export async function updateApartmentMetadata(
       .where(eq(apartments.id, apartmentId))
       .returning();
 
-    // Si le numéro d'appartement change, synchroniser le compte utilisateur associé
-    if (nextNumero !== existing.numero) {
-      const [linkedUser] = await db
-        .select()
-        .from(users)
-        .where(eq(users.apartmentId, apartmentId));
-      if (linkedUser && linkedUser.role === 'occupant') {
+    // Synchroniser le compte utilisateur associé (numéro, nom, téléphone et activation si fiche complète)
+    const configured = isApartmentConfigured(updated);
+    const linkedUsers = await db
+      .select()
+      .from(users)
+      .where(eq(users.apartmentId, apartmentId));
+
+    for (const linkedUser of linkedUsers) {
+      if (linkedUser.role === 'occupant') {
         await db
           .update(users)
           .set({
             uid: `apt:${nextNumero}`,
             username: nextNumero,
-            displayName: `Appartement ${nextNumero}`,
-            ...(linkedUser.mustChangePassword
+            phone: updated.telephone.trim(),
+            displayName: updated.occupantNom.trim() || `Appartement ${nextNumero}`,
+            isActive: configured,
+            ...(nextNumero !== existing.numero && linkedUser.mustChangePassword
               ? { passwordHash: hashPassword(nextNumero) }
+              : {}),
+          })
+          .where(eq(users.id, linkedUser.id));
+      } else if (linkedUser.role !== 'super_admin') {
+        const isDelegate = getDelegateBlocForRole(linkedUser.role) !== null;
+        await db
+          .update(users)
+          .set({
+            ...(updated.occupantNom.trim()
+              ? { displayName: updated.occupantNom.trim() }
+              : {}),
+            ...(updated.telephone.trim()
+              ? { phone: updated.telephone.trim() }
+              : {}),
+            ...(isDelegate
+              ? {
+                  role: delegateRoleForBloc(updated.bloc),
+                  blocReferent: updated.bloc,
+                }
               : {}),
           })
           .where(eq(users.id, linkedUser.id));
@@ -1082,6 +1185,44 @@ export async function upsertApartmentByNumero(
         .where(eq(apartments.id, existing.id))
         .returning();
 
+      const configured = isApartmentConfigured(updated);
+      const linkedUsers = await db
+        .select()
+        .from(users)
+        .where(eq(users.apartmentId, updated.id));
+
+      for (const linkedUser of linkedUsers) {
+        if (linkedUser.role === 'occupant') {
+          await db
+            .update(users)
+            .set({
+              phone: updated.telephone.trim(),
+              displayName: updated.occupantNom.trim() || `Appartement ${updated.numero}`,
+              isActive: configured,
+            })
+            .where(eq(users.id, linkedUser.id));
+        } else if (linkedUser.role !== 'super_admin') {
+          const isDelegate = getDelegateBlocForRole(linkedUser.role) !== null;
+          await db
+            .update(users)
+            .set({
+              ...(updated.occupantNom.trim()
+                ? { displayName: updated.occupantNom.trim() }
+                : {}),
+              ...(updated.telephone.trim()
+                ? { phone: updated.telephone.trim() }
+                : {}),
+              ...(isDelegate
+                ? {
+                    role: delegateRoleForBloc(updated.bloc),
+                    blocReferent: updated.bloc,
+                  }
+                : {}),
+            })
+            .where(eq(users.id, linkedUser.id));
+        }
+      }
+
       await logAudit(
         actor,
         'UPDATE_APARTMENT',
@@ -1127,6 +1268,7 @@ export async function upsertApartmentByNumero(
       })
       .returning();
 
+    const createdConfigured = isApartmentConfigured(created);
     const [existingUser] = await db
       .select()
       .from(users)
@@ -1138,21 +1280,26 @@ export async function upsertApartmentByNumero(
         .values({
           uid: `apt:${cleanNumero}`,
           username: cleanNumero,
-          phone: '',
+          phone: created.telephone.trim(),
           email: '',
-          displayName: `Appartement ${cleanNumero}`,
+          displayName: created.occupantNom.trim() || `Appartement ${cleanNumero}`,
           passwordHash: hashPassword(cleanNumero),
           mustChangePassword: true,
           role: 'occupant',
           apartmentId: created.id,
           canViewDetailedBalances: false,
-          isActive: true,
+          isActive: createdConfigured,
         })
         .onConflictDoNothing();
     } else if (!existingUser.apartmentId) {
       await db
         .update(users)
-        .set({ apartmentId: created.id, isActive: true })
+        .set({
+          apartmentId: created.id,
+          phone: created.telephone.trim(),
+          displayName: created.occupantNom.trim() || `Appartement ${cleanNumero}`,
+          isActive: createdConfigured,
+        })
         .where(eq(users.id, existingUser.id));
     }
 
@@ -1618,21 +1765,27 @@ export async function reconfigureBlocsDistribution(
           .from(users)
           .where(eq(users.username, item.target.numero));
 
+        const aptConfigured = item.existingRow
+          ? isApartmentConfigured(item.existingRow)
+          : false;
+
         if (!linkedUser) {
           await tx
             .insert(users)
             .values({
               uid: `apt:${item.target.numero}`,
               username: item.target.numero,
-              phone: '',
+              phone: item.existingRow?.telephone.trim() || '',
               email: '',
-              displayName: `Appartement ${item.target.numero}`,
+              displayName:
+                item.existingRow?.occupantNom.trim() ||
+                `Appartement ${item.target.numero}`,
               passwordHash: hashPassword(item.target.numero),
               mustChangePassword: true,
               role: 'occupant',
               apartmentId: aptId,
               canViewDetailedBalances: false,
-              isActive: true,
+              isActive: aptConfigured,
             })
             .onConflictDoNothing();
         } else if (linkedUser.role === 'occupant') {
@@ -1640,7 +1793,15 @@ export async function reconfigureBlocsDistribution(
             .update(users)
             .set({
               apartmentId: aptId,
-              isActive: true,
+              isActive: aptConfigured,
+            })
+            .where(eq(users.id, linkedUser.id));
+        } else if (getDelegateBlocForRole(linkedUser.role) !== null) {
+          await tx
+            .update(users)
+            .set({
+              role: delegateRoleForBloc(item.target.bloc),
+              blocReferent: item.target.bloc,
             })
             .where(eq(users.id, linkedUser.id));
         }
@@ -1736,40 +1897,72 @@ export async function updateUserAssignment(
       throw new Error('Le super_admin ne peut pas être désactivé.');
     }
 
-    const nextRole = updates.role || target.role;
+    let nextRole = updates.role || target.role;
     if (!isValidUserRole(nextRole)) {
       throw new Error('Rôle invalide.');
     }
 
-    const delegateBloc = getDelegateBlocForRole(nextRole);
-    const nextBlocReferent =
-      delegateBloc !== null
-        ? delegateBloc
-        : updates.blocReferent !== undefined
-          ? updates.blocReferent
-          : target.blocReferent;
+    const nextApartmentId =
+      updates.apartmentId !== undefined ? updates.apartmentId : target.apartmentId;
+
+    let linkedApt: typeof apartments.$inferSelect | null = null;
+    if (nextApartmentId !== null && nextApartmentId !== undefined) {
+      const [apt] = await db
+        .select()
+        .from(apartments)
+        .where(eq(apartments.id, nextApartmentId));
+      if (!apt) {
+        throw new Error('Appartement introuvable.');
+      }
+      assertApartmentConfigured(apt);
+      linkedApt = apt;
+    } else if (target.role !== 'super_admin' && (nextRole !== 'occupant' || updates.isActive === true)) {
+      if (!target.phone.trim()) {
+        throw new Error(
+          "Action impossible : associez d'abord un appartement dont le propriétaire et le téléphone sont renseignés."
+        );
+      }
+    }
+
+    let nextBlocReferent: string | null = null;
+    const isDelegateRole = getDelegateBlocForRole(nextRole) !== null;
+    if (isDelegateRole) {
+      if (linkedApt) {
+        nextRole = delegateRoleForBloc(linkedApt.bloc);
+        nextBlocReferent = linkedApt.bloc;
+      } else {
+        nextBlocReferent = getDelegateBlocForRole(nextRole);
+      }
+    }
 
     const nextPhone =
       typeof updates.phone === 'string'
         ? normalizeIdentifier(updates.phone)
-        : target.phone;
+        : linkedApt && target.role !== 'super_admin' && !target.phone.trim()
+          ? linkedApt.telephone.trim()
+          : target.phone;
+
+    const nextDisplayName =
+      typeof updates.displayName === 'string'
+        ? updates.displayName.trim()
+        : linkedApt && target.role !== 'super_admin'
+          ? linkedApt.occupantNom.trim()
+          : target.displayName;
 
     const [updated] = await db
       .update(users)
       .set({
         role: nextRole,
         phone: nextPhone,
-        displayName:
-          typeof updates.displayName === 'string'
-            ? updates.displayName.trim()
-            : target.displayName,
-        apartmentId:
-          updates.apartmentId !== undefined ? updates.apartmentId : target.apartmentId,
+        displayName: nextDisplayName,
+        apartmentId: nextApartmentId,
         blocReferent: nextBlocReferent,
         canViewDetailedBalances:
           updates.canViewDetailedBalances !== undefined
             ? updates.canViewDetailedBalances
-            : target.canViewDetailedBalances,
+            : nextRole !== 'occupant'
+              ? true
+              : target.canViewDetailedBalances,
         isActive:
           updates.isActive !== undefined ? updates.isActive : target.isActive,
       })
@@ -1816,14 +2009,12 @@ export async function assignApartmentRole(
       throw new Error('Appartement introuvable.');
     }
 
-    const delegateBloc = getDelegateBlocForRole(params.role);
-    const nextBlocReferent =
-      params.role === 'occupant'
-        ? null
-        : delegateBloc !== null
-          ? delegateBloc
-          : params.blocReferent ?? null;
-    const isStaffRole = params.role !== 'occupant';
+    assertApartmentConfigured(apt);
+
+    const isDelegate = getDelegateBlocForRole(params.role) !== null;
+    const resolvedRole = isDelegate ? delegateRoleForBloc(apt.bloc) : params.role;
+    const nextBlocReferent = isDelegate ? apt.bloc : null;
+    const isStaffRole = resolvedRole !== 'occupant';
 
     const existingRows = await db
       .select()
@@ -1846,8 +2037,10 @@ export async function assignApartmentRole(
       const [row] = await db
         .update(users)
         .set({
-          role: params.role,
+          role: resolvedRole,
           apartmentId: apt.id,
+          phone: apt.telephone.trim(),
+          displayName: apt.occupantNom.trim(),
           blocReferent: nextBlocReferent,
           canViewDetailedBalances: isStaffRole,
           isActive: true,
@@ -1861,12 +2054,12 @@ export async function assignApartmentRole(
         .values({
           uid: `apt:${apt.numero}`,
           username: apt.numero,
-          phone: apt.telephone || '',
+          phone: apt.telephone.trim(),
           email: '',
-          displayName: `Appartement ${apt.numero}`,
+          displayName: apt.occupantNom.trim(),
           passwordHash: hashPassword(apt.numero),
           mustChangePassword: true,
-          role: params.role,
+          role: resolvedRole,
           apartmentId: apt.id,
           blocReferent: nextBlocReferent,
           canViewDetailedBalances: isStaffRole,
@@ -1879,7 +2072,7 @@ export async function assignApartmentRole(
     await logAudit(
       actor,
       'ASSIGN_APARTMENT_ROLE',
-      `Appt ${apt.numero} (${apt.occupantNom || 'sans nom'}) : profil attribué = ${params.role}${nextBlocReferent ? ` (Bloc ${nextBlocReferent})` : ''}.`,
+      `Appt ${apt.numero} (${apt.occupantNom}) : profil attribué = ${resolvedRole}${nextBlocReferent ? ` (Bloc ${nextBlocReferent})` : ''}.`,
       apt.id
     );
 

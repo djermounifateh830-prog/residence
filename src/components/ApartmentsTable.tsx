@@ -135,6 +135,8 @@ export function ApartmentsTable({
   const [listeFilter, setListeFilter] = useState<ListeFilter>('TOUS');
   const [soldeFilter, setSoldeFilter] = useState<SoldeFilter>('TOUS');
 
+  const [showMobileFilters, setShowMobileFilters] = useState(false);
+
   // Tri
   const [sortKey, setSortKey] = useState<SortKey>('lotOrder');
   const [sortDir, setSortDir] = useState<SortDir>('asc');
@@ -148,10 +150,48 @@ export function ApartmentsTable({
     [apartments]
   );
 
+  const blocScopedApartments = useMemo(
+    () =>
+      blocFilter === 'TOUS'
+        ? apartments
+        : apartments.filter((a) => a.bloc === blocFilter),
+    [apartments, blocFilter]
+  );
+
+  const statusCounts = useMemo(() => {
+    const vert = blocScopedApartments.filter((a) => a.couleurListe === 'vert').length;
+    const rouge = blocScopedApartments.filter((a) => a.couleurListe === 'rouge').length;
+    return {
+      total: blocScopedApartments.length,
+      vert,
+      rouge,
+      pctUpToDate:
+        blocScopedApartments.length > 0
+          ? Math.round((vert / blocScopedApartments.length) * 100)
+          : 0,
+    };
+  }, [blocScopedApartments]);
+
+  const floorOptions = useMemo(() => {
+    const vals = Array.from(
+      new Set(apartments.map((a) => a.etage.trim()).filter(Boolean))
+    );
+    if (vals.length === 0) return ['1', '2', '3', '4', '5', '6'];
+    return vals.sort(compareNatural);
+  }, [apartments]);
+
+  const showBlocColumn = blocFilter === 'TOUS';
+
   const detectedSearchBloc = useMemo(
     () => detectBlocFromNumero(globalSearch, blocRanges),
     [globalSearch, blocRanges]
   );
+
+  const secondaryFiltersCount =
+    (etageFilter !== 'TOUS' ? 1 : 0) +
+    (occupationFilter !== 'TOUS' ? 1 : 0) +
+    (soldeFilter !== 'TOUS' ? 1 : 0) +
+    (sortKey !== 'lotOrder' || sortDir !== 'asc' ? 1 : 0);
 
   const hasActiveFilters = Boolean(
     globalSearch.trim() ||
@@ -291,78 +331,87 @@ export function ApartmentsTable({
 
   const renderSortIcon = (key: SortKey) => {
     if (sortKey !== key) {
-      return <ArrowUpDown className="w-3.5 h-3.5 text-sky-200/60 shrink-0" />;
+      return <ArrowUpDown className="w-3.5 h-3.5 text-slate-300 shrink-0" />;
     }
     return sortDir === 'asc' ? (
-      <ArrowUp className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+      <ArrowUp className="w-3.5 h-3.5 text-white shrink-0" />
     ) : (
-      <ArrowDown className="w-3.5 h-3.5 text-sky-300 shrink-0" />
+      <ArrowDown className="w-3.5 h-3.5 text-white shrink-0" />
     );
+  };
+
+  const getBalanceTextClass = (raw: string | null) => {
+    if (raw === null) return 'text-slate-600 dark:text-slate-400 font-semibold';
+    const cents = parseScaledCents(raw);
+    if (cents === null) return 'text-[#0F2942] dark:text-slate-100';
+    if (cents < 0) return 'text-rose-700 dark:text-rose-400';
+    if (cents > 0) return 'text-emerald-700 dark:text-emerald-400';
+    return 'text-[#0F2942] dark:text-slate-100';
   };
 
   if (loading && apartments.length === 0) {
     return (
-      <div className="bg-white rounded-2xl sm:rounded-3xl shadow-elevated-table border border-slate-200/70 p-10 text-center text-sm text-slate-500">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-elevated-table border border-slate-200 dark:border-slate-800 p-10 text-center text-sm font-medium text-slate-700 dark:text-slate-300">
         {t('loadingApartments')}
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      {/* Bandeau compact du trimestre + bouton Détails (sans encombrer l'écran téléphone) */}
+    <div className="space-y-3.5">
+      {/* Bandeau compact du trimestre + actions */}
       {(activeQuarter || canManageReadings) && (
-        <div className="bg-white rounded-2xl shadow-control border border-slate-200/80 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-control border border-slate-200/90 dark:border-slate-800 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs">
             {activeQuarter ? (
               <>
-                <span className="font-bold text-[#16324F] font-mono-tabular">
+                <span className="font-bold text-[#0F2942] dark:text-slate-100 font-mono-tabular">
                   {t('quarterPrefix')}
                   {activeQuarter.trimestre} {activeQuarter.annee}
                 </span>
-                <span className="text-slate-300">·</span>
+                <span className="text-slate-400 dark:text-slate-500">·</span>
                 {Number(activeQuarter.prixUnitaireDa) > 0 ? (
                   <>
-                    <span className="font-mono-tabular text-slate-700">
+                    <span className="font-mono-tabular text-slate-700 dark:text-slate-300">
                       {t('unitPriceShort')}{' '}
-                      <strong className="text-[#16324F]">
+                      <strong className="text-[#0F2942] dark:text-slate-100">
                         {Number(activeQuarter.prixUnitaireDa).toFixed(2)} {t('currencyDa')}
                       </strong>
                       /kWh
                     </span>
-                    <span className="text-slate-300">·</span>
-                    <span className="font-mono-tabular text-slate-700">
+                    <span className="text-slate-400 dark:text-slate-500">·</span>
+                    <span className="font-mono-tabular text-slate-700 dark:text-slate-300">
                       {t('commonShareShort')}{' '}
-                      <strong className="text-[#16324F]">
+                      <strong className="text-[#0F2942] dark:text-slate-100">
                         {Number(activeQuarter.partCommunsParLotDa).toFixed(0)} {t('currencyDa')}
                       </strong>
                     </span>
                   </>
                 ) : (
-                  <span className="text-amber-700 font-medium">
+                  <span className="text-amber-800 dark:text-amber-300 font-semibold">
                     {t('waitingSourceBillsShort')}
                   </span>
                 )}
                 {ownReading && Number(ownReading.montantTotal) > 0 && (
                   <>
-                    <span className="text-slate-300">·</span>
-                    <span className="font-mono-tabular font-semibold text-[#16324F]">
+                    <span className="text-slate-400 dark:text-slate-500">·</span>
+                    <span className="font-mono-tabular font-bold text-blue-700 dark:text-blue-400">
                       {t('myLot')}: {Number(ownReading.montantTotal).toFixed(0)} {t('currencyDa')}
                     </span>
                   </>
                 )}
               </>
             ) : (
-              <span className="text-slate-500">{t('quarterStripEmpty')}</span>
+              <span className="text-slate-600 dark:text-slate-400 font-medium">{t('quarterStripEmpty')}</span>
             )}
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {activeQuarter && onOpenBillingDetails && (
               <button
                 type="button"
                 onClick={() => onOpenBillingDetails(ownReading)}
-                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-semibold hover:bg-blue-800 dark:hover:bg-blue-500 cursor-pointer whitespace-nowrap"
               >
                 <Calculator className="w-3.5 h-3.5" />
                 <span>{t('detailsBtn')}</span>
@@ -373,9 +422,9 @@ export function ApartmentsTable({
               <button
                 type="button"
                 onClick={onOpenQuarterReadings}
-                className="inline-flex items-center gap-1.5 min-h-[34px] px-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-[#16324F] cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-semibold text-[#0F2942] dark:text-slate-100 cursor-pointer whitespace-nowrap"
               >
-                <ClipboardList className="w-3.5 h-3.5" />
+                <ClipboardList className="w-3.5 h-3.5 text-blue-700 dark:text-blue-400" />
                 <span>{t('openQuarterBtn')}</span>
               </button>
             )}
@@ -383,106 +432,185 @@ export function ApartmentsTable({
         </div>
       )}
 
-      {/* Barre supérieure : recherche globale intelligente + filtres rapides */}
-      <div className="bg-white rounded-2xl shadow-control border border-slate-200/80 p-3.5 sm:p-4 space-y-3">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2 w-full lg:w-auto min-w-0">
-            {/* Segmented Bloc filter */}
-            <div className="grid grid-cols-4 sm:inline-flex items-center p-1 bg-slate-100 rounded-xl gap-0.5 w-full sm:w-auto">
-              {(['TOUS', 'A', 'B', 'C'] as BlocFilter[]).map((b) => (
-                <button
-                  key={b}
-                  type="button"
-                  onClick={() => setBlocFilter(b)}
-                  className={`min-h-[36px] min-w-0 px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg transition-all truncate cursor-pointer ${
-                    blocFilter === b
-                      ? 'bg-[#16324F] text-white shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {b === 'TOUS'
-                    ? `${t('all')} (${apartments.length})`
-                    : `${t('colBloc')} ${b} (${blocCounts[b]})`}
-                </button>
-              ))}
-            </div>
+      {/* Synthèse visuelle interactive (À jour / En retard / Tous) */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-control border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 space-y-2.5">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <button
+            type="button"
+            onClick={() => setListeFilter('TOUS')}
+            className={`min-h-[58px] px-2.5 py-2 rounded-xl border text-start transition-all cursor-pointer flex flex-col justify-between ${
+              listeFilter === 'TOUS'
+                ? 'bg-[#0F2942] dark:bg-blue-600 text-white border-[#0F2942] dark:border-blue-500 shadow-sm'
+                : 'bg-slate-50 dark:bg-slate-800/80 text-[#0F2942] dark:text-slate-100 border-slate-200 dark:border-slate-700 hover:border-blue-300 dark:hover:border-blue-500/60'
+            }`}
+          >
+            <span
+              className={`text-[11px] font-semibold truncate ${
+                listeFilter === 'TOUS' ? 'text-slate-200 dark:text-blue-100' : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              {t('all')}
+            </span>
+            <span className="text-lg sm:text-xl font-extrabold font-mono-tabular leading-none mt-1">
+              {statusCounts.total}
+            </span>
+          </button>
 
-            {/* Segmented Liste filter */}
-            <div className="grid grid-cols-3 sm:inline-flex items-center p-1 bg-slate-100 rounded-xl gap-0.5 w-full sm:w-auto">
-              {(
-                [
-                  { key: 'TOUS', label: t('allStates') },
-                  { key: 'vert', label: t('upToDate') },
-                  { key: 'rouge', label: t('late') },
-                ] as const
-              ).map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  onClick={() => setListeFilter(item.key)}
-                  className={`min-h-[36px] min-w-0 px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-semibold rounded-lg transition-all truncate cursor-pointer ${
-                    listeFilter === item.key
-                      ? 'bg-white text-[#16324F] shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
+          <button
+            type="button"
+            onClick={() => setListeFilter(listeFilter === 'vert' ? 'TOUS' : 'vert')}
+            className={`min-h-[58px] px-2.5 py-2 rounded-xl border text-start transition-all cursor-pointer flex flex-col justify-between ${
+              listeFilter === 'vert'
+                ? 'bg-emerald-700 dark:bg-emerald-600 text-white border-emerald-700 dark:border-emerald-500 shadow-sm'
+                : 'bg-emerald-50 dark:bg-emerald-950/45 text-emerald-950 dark:text-emerald-200 border-emerald-300 dark:border-emerald-800/70 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/70'
+            }`}
+          >
+            <span
+              className={`inline-flex items-center gap-1 text-[11px] font-bold truncate ${
+                listeFilter === 'vert' ? 'text-emerald-100' : 'text-emerald-800 dark:text-emerald-300'
+              }`}
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t('upToDate')}</span>
+            </span>
+            <span className="text-lg sm:text-xl font-extrabold font-mono-tabular leading-none mt-1">
+              {statusCounts.vert}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setListeFilter(listeFilter === 'rouge' ? 'TOUS' : 'rouge')}
+            className={`min-h-[58px] px-2.5 py-2 rounded-xl border text-start transition-all cursor-pointer flex flex-col justify-between ${
+              listeFilter === 'rouge'
+                ? 'bg-rose-700 dark:bg-rose-600 text-white border-rose-700 dark:border-rose-500 shadow-sm'
+                : 'bg-rose-50 dark:bg-rose-950/45 text-rose-950 dark:text-rose-200 border-rose-300 dark:border-rose-800/70 hover:bg-rose-100/80 dark:hover:bg-rose-950/70'
+            }`}
+          >
+            <span
+              className={`inline-flex items-center gap-1 text-[11px] font-bold truncate ${
+                listeFilter === 'rouge' ? 'text-rose-100' : 'text-rose-800 dark:text-rose-300'
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{t('late')}</span>
+            </span>
+            <span className="text-lg sm:text-xl font-extrabold font-mono-tabular leading-none mt-1">
+              {statusCounts.rouge}
+            </span>
+          </button>
+        </div>
+
+        {/* Barre visuelle de proportion À jour / En retard */}
+        {statusCounts.total > 0 && (
+          <div className="flex items-center gap-2.5">
+            <div
+              className="flex-1 h-2 rounded-full bg-rose-200 dark:bg-rose-950/70 overflow-hidden"
+              aria-hidden="true"
+            >
+              <div
+                className="h-full bg-emerald-600 dark:bg-emerald-500 transition-all duration-300"
+                style={{ width: `${statusCounts.pctUpToDate}%` }}
+              />
             </div>
+            <span className="text-[11px] font-bold font-mono-tabular text-slate-700 dark:text-slate-300 shrink-0">
+              {statusCounts.pctUpToDate}% {t('upToDate').toLowerCase()}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Barre de recherche + Bloc + Bouton Filtres mobile */}
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-control border border-slate-200/90 dark:border-slate-800 p-3 sm:p-3.5 space-y-2.5">
+        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+          {/* Segmented Bloc filter */}
+          <div className="grid grid-cols-4 sm:inline-flex items-center p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl gap-1 w-full lg:w-auto">
+            {(['TOUS', 'A', 'B', 'C'] as BlocFilter[]).map((b) => (
+              <button
+                key={b}
+                type="button"
+                onClick={() => setBlocFilter(b)}
+                className={`min-h-[40px] min-w-0 px-1.5 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition-all truncate cursor-pointer ${
+                  blocFilter === b
+                    ? 'bg-blue-700 dark:bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-[#0F2942] dark:hover:text-white hover:bg-white/70 dark:hover:bg-slate-700/70'
+                }`}
+              >
+                {b === 'TOUS'
+                  ? `${t('all')} (${apartments.length})`
+                  : `${t('colBloc')} ${b} (${blocCounts[b]})`}
+              </button>
+            ))}
           </div>
 
-          <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full lg:w-auto">
+          <div className="flex items-center gap-2 w-full lg:w-auto">
             <div className="relative flex-1 lg:w-72">
-              <Search className="w-4 h-4 text-slate-400 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-600 dark:text-slate-400 absolute start-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="search"
                 value={globalSearch}
                 onChange={(e) => setGlobalSearch(e.target.value)}
                 placeholder={t('searchPlaceholder')}
-                className="w-full min-h-[40px] ps-10 pe-8 rounded-xl bg-slate-50/70 border border-slate-200 text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-[#16324F] focus:ring-2 focus:ring-[#16324F]/15 transition-all"
+                className="w-full min-h-[44px] ps-10 pe-8 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-300 dark:border-slate-700 text-sm text-[#0F2942] dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-950 focus:outline-none focus:border-blue-700 dark:focus:border-blue-400 focus:ring-2 focus:ring-blue-700/15 dark:focus:ring-blue-400/20 transition-all"
               />
               {globalSearch && (
                 <button
                   type="button"
                   onClick={() => setGlobalSearch('')}
                   aria-label={t('reset')}
-                  className="absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  className="absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-400 hover:text-[#0F2942] dark:hover:text-white cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               )}
             </div>
 
+            <button
+              type="button"
+              onClick={() => setShowMobileFilters((v) => !v)}
+              className={`md:hidden inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-xl border text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                showMobileFilters || secondaryFiltersCount > 0
+                  ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-400 dark:border-blue-500/70 text-blue-800 dark:text-blue-300'
+                  : 'bg-slate-50 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-[#0F2942] dark:text-slate-200'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4 shrink-0" />
+              <span>{showMobileFilters ? t('hideFiltersBtn') : t('filtersBtn')}</span>
+              {secondaryFiltersCount > 0 && (
+                <span className="font-mono-tabular">({secondaryFiltersCount})</span>
+              )}
+            </button>
+
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-xs font-semibold text-slate-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                aria-label={t('reset')}
+                className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-xs font-bold text-[#0F2942] dark:text-slate-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>{t('reset')}</span>
+                <RotateCcw className="w-4 h-4" />
+                <span className="hidden sm:inline">{t('reset')}</span>
               </button>
             )}
           </div>
         </div>
 
         {/* Compteur résultats + détection de bloc */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 pt-1 border-t border-slate-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700 dark:text-slate-300 pt-1 border-t border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-1.5">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-slate-400 shrink-0" />
             <span>
-              <strong className="font-mono-tabular text-slate-800">
+              <strong className="font-mono-tabular text-[#0F2942] dark:text-slate-100">
                 {filteredAndSorted.length}
               </strong>{' '}
-              / <span className="font-mono-tabular">{apartments.length}</span> {t('lotsUnit')}
+              / <span className="font-mono-tabular font-semibold">{apartments.length}</span>{' '}
+              {t('lotsUnit')}
             </span>
           </div>
 
           {detectedSearchBloc && (
-            <span className="text-emerald-700 font-medium">
+            <span className="text-emerald-800 dark:text-emerald-400 font-semibold">
               N°{' '}
-              <span className="font-mono-tabular font-semibold">
+              <span className="font-mono-tabular font-bold">
                 {globalSearch.trim()}
               </span>{' '}
               → {t('colBloc')} {detectedSearchBloc}
@@ -491,16 +619,20 @@ export function ApartmentsTable({
         </div>
       </div>
 
-      {/* Filtres complémentaires unifiés (Mobile & Desktop) */}
-      <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
+      {/* Filtres complémentaires (repliés par défaut sur téléphone, visibles sur desktop) */}
+      <div
+        className={`${
+          showMobileFilters ? 'grid' : 'hidden'
+        } md:flex md:flex-wrap grid-cols-2 items-center gap-2`}
+      >
         <select
           value={etageFilter}
           onChange={(e) => setEtageFilter(e.target.value)}
           aria-label={t('colFloor')}
-          className="min-h-[40px] px-3 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-800 shadow-control"
+          className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-[#0F2942] dark:text-slate-100 shadow-control"
         >
           <option value="TOUS">{t('allFloors')}</option>
-          {['1', '2', '3', '4', '5', '6'].map((fl) => (
+          {floorOptions.map((fl) => (
             <option key={fl} value={fl}>
               {t('floor')} {fl}
             </option>
@@ -511,7 +643,7 @@ export function ApartmentsTable({
           value={occupationFilter}
           onChange={(e) => setOccupationFilter(e.target.value as OccupationFilter)}
           aria-label={t('colOcc')}
-          className="min-h-[40px] px-3 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-800 shadow-control"
+          className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-[#0F2942] dark:text-slate-100 shadow-control"
         >
           <option value="TOUS">{t('occupiedAndEmpty')}</option>
           <option value="occupe">{t('occupied')}</option>
@@ -523,7 +655,7 @@ export function ApartmentsTable({
             value={soldeFilter}
             onChange={(e) => setSoldeFilter(e.target.value as SoldeFilter)}
             aria-label={t('colBalance')}
-            className="min-h-[40px] px-3 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-800 shadow-control"
+            className="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-[#0F2942] dark:text-slate-100 shadow-control"
           >
             <option value="TOUS">{t('allBalances')}</option>
             <option value="negatif">{t('debtLt0')}</option>
@@ -537,7 +669,7 @@ export function ApartmentsTable({
             value={sortKey}
             onChange={(e) => setSortKey(e.target.value as SortKey)}
             aria-label={t('sortBlocOrder')}
-            className="flex-1 min-w-0 min-h-[40px] px-3 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-800 shadow-control"
+            className="flex-1 min-w-0 min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-[#0F2942] dark:text-slate-100 shadow-control"
           >
             <option value="lotOrder">{t('sortBlocOrder')}</option>
             <option value="numero">{t('sortAptNum')}</option>
@@ -552,7 +684,7 @@ export function ApartmentsTable({
             type="button"
             onClick={() => setSortDir((d) => (d === 'asc' ? 'desc' : 'asc'))}
             aria-label="Inverser l'ordre de tri"
-            className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-white border border-slate-200 text-slate-700 shadow-control cursor-pointer shrink-0"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[#0F2942] dark:text-slate-100 shadow-control cursor-pointer shrink-0"
           >
             {sortDir === 'asc' ? (
               <ArrowUp className="w-4 h-4" />
@@ -563,43 +695,44 @@ export function ApartmentsTable({
         </div>
       </div>
 
-      {/* Vue Desktop : Tableau thématique avec tri & recherche intelligente par colonne */}
-      <div className="hidden md:block bg-white rounded-2xl sm:rounded-3xl shadow-elevated-table border border-slate-200/70 overflow-hidden">
+      {/* Vue Desktop : Tableau haute lisibilité */}
+      <div className="hidden md:block bg-white dark:bg-slate-900 rounded-2xl sm:rounded-3xl shadow-elevated-table border border-slate-200/90 dark:border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-start border-collapse text-sm">
             <thead>
-              {/* En-tête sobre avec tri par colonne */}
-              <tr className="bg-[#16324F] text-white text-xs font-semibold">
+              <tr className="bg-[#0F2942] dark:bg-slate-800 text-white text-xs font-semibold">
                 <th className="py-3 px-3.5 whitespace-nowrap">
                   <button
                     type="button"
                     onClick={() => toggleSort('numero')}
                     className={`inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg transition-colors cursor-pointer ${
-                      sortKey === 'numero' ? 'bg-white/15 text-sky-200' : 'hover:bg-white/10'
+                      sortKey === 'numero' ? 'bg-white/20 text-white' : 'hover:bg-white/10'
                     }`}
                   >
                     <span>{t('colApt')}</span>
                     {renderSortIcon('numero')}
                   </button>
                 </th>
-                <th className="py-3 px-3 whitespace-nowrap">
-                  <button
-                    type="button"
-                    onClick={() => toggleSort('bloc')}
-                    className={`inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg transition-colors cursor-pointer ${
-                      sortKey === 'bloc' ? 'bg-white/15 text-sky-200' : 'hover:bg-white/10'
-                    }`}
-                  >
-                    <span>{t('colBloc')}</span>
-                    {renderSortIcon('bloc')}
-                  </button>
-                </th>
+                {showBlocColumn && (
+                  <th className="py-3 px-3 whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort('bloc')}
+                      className={`inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg transition-colors cursor-pointer ${
+                        sortKey === 'bloc' ? 'bg-white/20 text-white' : 'hover:bg-white/10'
+                      }`}
+                    >
+                      <span>{t('colBloc')}</span>
+                      {renderSortIcon('bloc')}
+                    </button>
+                  </th>
+                )}
                 <th className="py-3 px-3 whitespace-nowrap">
                   <button
                     type="button"
                     onClick={() => toggleSort('etage')}
                     className={`inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg transition-colors cursor-pointer ${
-                      sortKey === 'etage' ? 'bg-white/15 text-sky-200' : 'hover:bg-white/10'
+                      sortKey === 'etage' ? 'bg-white/20 text-white' : 'hover:bg-white/10'
                     }`}
                   >
                     <span>{t('colFloor')}</span>
@@ -614,7 +747,7 @@ export function ApartmentsTable({
                         onClick={() => toggleSort('occupantNom')}
                         className={`inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg transition-colors cursor-pointer ${
                           sortKey === 'occupantNom'
-                            ? 'bg-white/15 text-sky-200'
+                            ? 'bg-white/20 text-white'
                             : 'hover:bg-white/10'
                         }`}
                       >
@@ -628,7 +761,7 @@ export function ApartmentsTable({
                         onClick={() => toggleSort('telephone')}
                         className={`inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg transition-colors cursor-pointer ${
                           sortKey === 'telephone'
-                            ? 'bg-white/15 text-sky-200'
+                            ? 'bg-white/20 text-white'
                             : 'hover:bg-white/10'
                         }`}
                       >
@@ -644,7 +777,7 @@ export function ApartmentsTable({
                     onClick={() => toggleSort('sousCompteurSerie')}
                     className={`inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg transition-colors cursor-pointer ${
                       sortKey === 'sousCompteurSerie'
-                        ? 'bg-white/15 text-sky-200'
+                        ? 'bg-white/20 text-white'
                         : 'hover:bg-white/10'
                     }`}
                   >
@@ -658,7 +791,7 @@ export function ApartmentsTable({
                     onClick={() => toggleSort('statutOccupation')}
                     className={`inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg transition-colors cursor-pointer ${
                       sortKey === 'statutOccupation'
-                        ? 'bg-white/15 text-sky-200'
+                        ? 'bg-white/20 text-white'
                         : 'hover:bg-white/10'
                     }`}
                   >
@@ -672,7 +805,7 @@ export function ApartmentsTable({
                     onClick={() => toggleSort('couleurListe')}
                     className={`inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg transition-colors cursor-pointer ${
                       sortKey === 'couleurListe'
-                        ? 'bg-white/15 text-sky-200'
+                        ? 'bg-white/20 text-white'
                         : 'hover:bg-white/10'
                     }`}
                   >
@@ -686,7 +819,7 @@ export function ApartmentsTable({
                     onClick={() => toggleSort('soldeElectricite')}
                     className={`inline-flex items-center gap-1.5 px-2 py-1 -me-2 rounded-lg transition-colors cursor-pointer ${
                       sortKey === 'soldeElectricite'
-                        ? 'bg-white/15 text-sky-200'
+                        ? 'bg-white/20 text-white'
                         : 'hover:bg-white/10'
                     }`}
                   >
@@ -694,25 +827,25 @@ export function ApartmentsTable({
                     {renderSortIcon('soldeElectricite')}
                   </button>
                 </th>
-                <th className="py-3 px-3.5 text-end whitespace-nowrap text-sky-200/90">
+                <th className="py-3 px-3.5 text-end whitespace-nowrap text-slate-200">
                   {t('colAction')}
                 </th>
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-200/70 dark:divide-slate-800">
               {filteredAndSorted.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canViewAnyDetails ? 10 : 8}
-                    className="py-10 px-6 text-center text-sm text-slate-500"
+                    colSpan={(canViewAnyDetails ? 9 : 7) + (showBlocColumn ? 1 : 0)}
+                    className="py-10 px-6 text-center text-sm text-slate-700 dark:text-slate-300"
                   >
                     <p>{t('noAptMatch')}</p>
                     {hasActiveFilters && (
                       <button
                         type="button"
                         onClick={resetAllFilters}
-                        className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] cursor-pointer"
+                        className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-semibold hover:bg-blue-800 dark:hover:bg-blue-500 cursor-pointer"
                       >
                         <RotateCcw className="w-3.5 h-3.5" />
                         <span>{t('resetFilters')}</span>
@@ -725,79 +858,91 @@ export function ApartmentsTable({
                   <tr
                     key={apt.id}
                     onClick={() => onSelectApartment(apt)}
-                    className={`h-11 transition-colors cursor-pointer ${
+                    className={`h-12 transition-colors cursor-pointer ${
                       apt.isOwnApartment
-                        ? 'bg-sky-50/70 hover:bg-sky-100/70'
-                        : 'even:bg-slate-50/45 hover:bg-sky-50/60'
+                        ? 'bg-blue-50/80 dark:bg-blue-950/40 hover:bg-blue-100/70 dark:hover:bg-blue-950/60'
+                        : apt.couleurListe === 'rouge'
+                          ? 'bg-rose-50/45 dark:bg-rose-950/25 hover:bg-rose-100/50 dark:hover:bg-rose-950/40'
+                          : 'even:bg-slate-50/60 dark:even:bg-slate-800/35 hover:bg-blue-50/40 dark:hover:bg-slate-800/70'
                     }`}
                   >
                     <td className="py-2.5 px-3.5">
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#16324F] font-mono-tabular text-base">
+                        <span className="font-extrabold text-[#0F2942] dark:text-slate-100 font-mono-tabular text-base">
                           {apt.numero}
                         </span>
                         {apt.isOwnApartment && (
-                          <span className="text-xs font-semibold text-[#16324F]">
+                          <span className="text-xs font-bold text-blue-700 dark:text-blue-400">
                             · {t('myLot')}
                           </span>
                         )}
                       </div>
                     </td>
-                    <td className="py-2.5 px-3 text-xs font-semibold text-slate-700 whitespace-nowrap">
-                      {t('colBloc')} {apt.bloc}
-                    </td>
-                    <td className="py-2.5 px-3 font-mono-tabular text-xs text-slate-700">
+                    {showBlocColumn && (
+                      <td className="py-2.5 px-3 text-xs font-semibold text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                        {t('colBloc')} {apt.bloc}
+                      </td>
+                    )}
+                    <td className="py-2.5 px-3 font-mono-tabular text-xs font-medium text-slate-800 dark:text-slate-200">
                       {apt.etage || '—'}
                     </td>
                     {canViewAnyDetails && (
                       <>
-                        <td className="py-2.5 px-3 text-slate-800">
+                        <td className="py-2.5 px-3 font-medium text-[#0F2942] dark:text-slate-100">
                           {apt.occupantNom || (
-                            <span className="text-slate-400">{t('toFill')}</span>
+                            <span className="text-amber-800 dark:text-amber-400 font-medium">{t('toFill')}</span>
                           )}
                         </td>
-                        <td className="py-2.5 px-3 font-mono-tabular text-xs text-slate-700 whitespace-nowrap">
+                        <td className="py-2.5 px-3 font-mono-tabular text-xs text-slate-800 dark:text-slate-200 whitespace-nowrap">
                           {apt.telephone || (
-                            <span className="text-slate-400">—</span>
+                            <span className="text-slate-600 dark:text-slate-500">—</span>
                           )}
                         </td>
                       </>
                     )}
-                    <td className="py-2.5 px-3 font-mono-tabular text-xs text-slate-700">
+                    <td className="py-2.5 px-3 font-mono-tabular text-xs text-slate-800 dark:text-slate-200">
                       {apt.sousCompteurSerie || (
-                        <span className="text-slate-400">{t('toFill')}</span>
+                        <span className="text-amber-800 dark:text-amber-400 font-medium">{t('toFill')}</span>
                       )}
                     </td>
-                    <td className="py-2.5 px-3 text-xs text-slate-700 whitespace-nowrap">
-                      {apt.statutOccupation === 'occupe' ? t('occupied') : t('empty')}
+                    <td className="py-2.5 px-3 text-xs whitespace-nowrap">
+                      {apt.statutOccupation === 'occupe' ? (
+                        <span className="text-slate-700 dark:text-slate-300 font-medium">{t('occupied')}</span>
+                      ) : (
+                        <span className="text-amber-800 dark:text-amber-400 font-semibold">{t('empty')}</span>
+                      )}
                     </td>
                     <td className="py-2.5 px-3 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
+                        className={`inline-flex items-center gap-1.5 text-xs font-bold ${
                           apt.couleurListe === 'vert'
-                            ? 'text-emerald-700'
-                            : 'text-rose-700'
+                            ? 'text-emerald-800 dark:text-emerald-400'
+                            : 'text-rose-800 dark:text-rose-400'
                         }`}
                       >
                         {apt.couleurListe === 'vert' ? (
-                          <CheckCircle2 className="w-4 h-4 shrink-0" />
+                          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
                         ) : (
-                          <AlertTriangle className="w-4 h-4 shrink-0" />
+                          <AlertTriangle className="w-4 h-4 shrink-0 text-rose-700 dark:text-rose-400" />
                         )}
                         {apt.couleurListe === 'vert' ? t('upToDate') : t('late')}
                       </span>
                     </td>
-                    <td className="py-2.5 px-3 text-end font-mono-tabular font-semibold text-slate-900 whitespace-nowrap">
+                    <td
+                      className={`py-2.5 px-3 text-end font-mono-tabular font-bold whitespace-nowrap ${getBalanceTextClass(
+                        apt.soldeElectricite
+                      )}`}
+                    >
                       {apt.soldeElectricite !== null ? (
                         `${apt.soldeElectricite} ${t('currencyDa')}`
                       ) : (
-                        <span className="text-xs font-normal text-slate-400">
+                        <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">
                           {t('privateLabel')}
                         </span>
                       )}
                     </td>
                     <td className="py-2.5 px-3.5 text-end whitespace-nowrap">
-                      <span className="text-xs font-semibold text-[#16324F] hover:underline">
+                      <span className="text-xs font-bold text-blue-700 dark:text-blue-400 hover:underline">
                         {t('open')}
                       </span>
                     </td>
@@ -809,16 +954,16 @@ export function ApartmentsTable({
         </div>
       </div>
 
-      {/* Vue Mobile Tactile */}
-      <div className="md:hidden bg-white rounded-2xl shadow-elevated-table border border-slate-200/70 divide-y divide-slate-100 overflow-hidden">
+      {/* Vue Mobile Tactile : Cartes lisibles plein soleil */}
+      <div className="md:hidden space-y-2.5">
         {filteredAndSorted.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center text-sm text-slate-700 dark:text-slate-300">
             <p>{t('noAptMatch')}</p>
             {hasActiveFilters && (
               <button
                 type="button"
                 onClick={resetAllFilters}
-                className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#16324F] text-white text-xs font-semibold cursor-pointer"
+                className="mt-3 inline-flex items-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-bold cursor-pointer"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>{t('reset')}</span>
@@ -831,59 +976,95 @@ export function ApartmentsTable({
               key={apt.id}
               type="button"
               onClick={() => onSelectApartment(apt)}
-              className={`w-full min-h-[68px] px-4 py-3 flex items-center justify-between gap-3 text-start transition-colors cursor-pointer ${
+              className={`w-full min-h-[78px] p-3.5 rounded-2xl border flex items-center justify-between gap-3 text-start transition-colors cursor-pointer ${
                 apt.isOwnApartment
-                  ? 'bg-sky-50/70 active:bg-sky-100'
-                  : 'hover:bg-slate-50 active:bg-slate-100'
+                  ? 'bg-blue-50 dark:bg-blue-950/45 border-blue-400 dark:border-blue-500/70 shadow-sm active:bg-blue-100 dark:active:bg-blue-950/70'
+                  : apt.couleurListe === 'rouge'
+                    ? 'bg-rose-50/50 dark:bg-rose-950/30 border-rose-200/90 dark:border-rose-800/60 shadow-control active:bg-rose-100/70 dark:active:bg-rose-950/50'
+                    : 'bg-white dark:bg-slate-900 border-slate-200/90 dark:border-slate-800 shadow-control active:bg-slate-50 dark:active:bg-slate-800'
               }`}
             >
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-base font-bold text-[#16324F] font-mono-tabular">
-                    {t('apptPrefix')} {apt.numero}
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    {t('colBloc')} {apt.bloc} · {t('floor')} {apt.etage || '—'}
-                  </span>
-                  {apt.isOwnApartment && (
-                    <span className="text-xs font-semibold text-[#16324F]">
-                      · {t('myLot')}
+              <div className="flex items-center gap-3 min-w-0">
+                {/* Vignette numérique haute visibilité */}
+                <div
+                  className={`w-12 h-12 rounded-xl flex items-center justify-center shrink-0 font-mono-tabular font-extrabold text-base ${
+                    apt.isOwnApartment
+                      ? 'bg-blue-700 dark:bg-blue-600 text-white'
+                      : apt.couleurListe === 'vert'
+                        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border border-emerald-300 dark:border-emerald-800/70'
+                        : 'bg-rose-100 dark:bg-rose-950/60 text-rose-900 dark:text-rose-200 border border-rose-300 dark:border-rose-800/70'
+                  }`}
+                >
+                  {apt.numero}
+                </div>
+
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className={`text-sm font-bold truncate ${
+                        apt.occupantNom
+                          ? 'text-[#0F2942] dark:text-slate-100'
+                          : 'text-amber-800 dark:text-amber-400 font-semibold'
+                      }`}
+                    >
+                      {apt.occupantNom || t('ownerToEnterShort')}
                     </span>
+                    {apt.isOwnApartment && (
+                      <span className="text-xs font-bold text-blue-700 dark:text-blue-400 shrink-0">
+                        · {t('myLot')}
+                      </span>
+                    )}
+                  </div>
+
+                  <p className="text-xs text-slate-700 dark:text-slate-300 truncate mt-0.5">
+                    {showBlocColumn ? `${t('colBloc')} ${apt.bloc} · ` : ''}
+                    {t('floor')} {apt.etage || '—'} ·{' '}
+                    <span
+                      className={
+                        apt.statutOccupation === 'occupe'
+                          ? 'text-slate-700 dark:text-slate-300 font-medium'
+                          : 'text-amber-800 dark:text-amber-400 font-semibold'
+                      }
+                    >
+                      {apt.statutOccupation === 'occupe' ? t('occupied') : t('empty')}
+                    </span>
+                  </p>
+
+                  {apt.sousCompteurSerie && (
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400 font-mono-tabular truncate mt-0.5">
+                      {t('marker')} : {apt.sousCompteurSerie}
+                    </p>
                   )}
                 </div>
-                <p className="text-xs text-slate-500 truncate mt-0.5">
-                  {apt.occupantNom ? `${apt.occupantNom} · ` : ''}
-                  {t('marker')} :{' '}
-                  <span className="font-mono-tabular">
-                    {apt.sousCompteurSerie || '—'}
-                  </span>{' '}
-                  · {apt.statutOccupation === 'occupe' ? t('occupied') : t('empty')}
-                </p>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
                 <div className="text-end">
-                  <span
-                    className={`inline-flex items-center gap-1 text-xs font-semibold ${
-                      apt.couleurListe === 'vert'
-                        ? 'text-emerald-700'
-                        : 'text-rose-700'
-                    }`}
+                  <div
+                    className={`text-sm font-extrabold font-mono-tabular ${getBalanceTextClass(
+                      apt.soldeElectricite
+                    )}`}
                   >
-                    {apt.couleurListe === 'vert' ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                    ) : (
-                      <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                    )}
-                    {apt.couleurListe === 'vert' ? t('upToDate') : t('late')}
-                  </span>
-                  <div className="text-[11px] font-mono-tabular text-slate-600 mt-0.5">
                     {apt.soldeElectricite !== null
                       ? `${apt.soldeElectricite} ${t('currencyDa')}`
                       : t('privateBalance')}
                   </div>
+                  <span
+                    className={`inline-flex items-center gap-1 text-xs font-bold mt-0.5 ${
+                      apt.couleurListe === 'vert'
+                        ? 'text-emerald-800 dark:text-emerald-400'
+                        : 'text-rose-800 dark:text-rose-400'
+                    }`}
+                  >
+                    {apt.couleurListe === 'vert' ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-700 dark:text-emerald-400" />
+                    ) : (
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-700 dark:text-rose-400" />
+                    )}
+                    {apt.couleurListe === 'vert' ? t('upToDate') : t('late')}
+                  </span>
                 </div>
-                <ChevronRight className="w-4 h-4 text-slate-400 rtl:rotate-180" />
+                <ChevronRight className="w-4 h-4 text-slate-600 dark:text-slate-400 rtl:rotate-180 shrink-0" />
               </div>
             </button>
           ))

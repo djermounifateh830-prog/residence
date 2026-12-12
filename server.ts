@@ -3,7 +3,16 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
 import { createServer as createViteServer } from 'vite';
-import { requireAuth, AuthRequest } from './src/middleware/auth.ts';
+import {
+  requireAuth,
+  resolveCookieSessionUser,
+  verifySameOriginOrCustomHeader,
+  AuthRequest,
+} from './src/middleware/auth.ts';
+import {
+  SESSION_COOKIE_NAME,
+  SESSION_TTL_REMEMBER_SECONDS,
+} from './src/lib/auth-security.ts';
 import {
   assignApartmentRole,
   bootstrapSuperAdmin,
@@ -82,6 +91,47 @@ async function startServer() {
   const loginKey = (req: express.Request) =>
     `${req.ip}|${String(req.body?.identifier ?? '').replace(/[\s.-]+/g, '').toLowerCase()}`;
 
+  const isSecureRequest = (req: express.Request): boolean =>
+    req.secure ||
+    String(req.headers['x-forwarded-proto'] || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase() === 'https';
+
+  const buildSessionCookieHeader = (
+    req: express.Request,
+    token: string,
+    maxAgeSeconds: number
+  ): string => {
+    const attrs = [
+      `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+      'Path=/',
+      `Max-Age=${maxAgeSeconds}`,
+      'HttpOnly',
+    ];
+    if (isSecureRequest(req)) {
+      attrs.push('Secure', 'SameSite=None', 'Partitioned');
+    } else {
+      attrs.push('SameSite=Lax');
+    }
+    return attrs.join('; ');
+  };
+
+  const clearSessionCookieHeader = (req: express.Request): string => {
+    const attrs = [
+      `${SESSION_COOKIE_NAME}=`,
+      'Path=/',
+      'Max-Age=0',
+      'HttpOnly',
+    ];
+    if (isSecureRequest(req)) {
+      attrs.push('Secure', 'SameSite=None', 'Partitioned');
+    } else {
+      attrs.push('SameSite=Lax');
+    }
+    return attrs.join('; ');
+  };
+
   // Statut d'installation public (aucune donnée sensible ni nom/solde)
   app.get('/api/auth/status', async (_req, res) => {
     try {
@@ -100,10 +150,36 @@ async function startServer() {
     }
   });
 
+  // Restauration de session persistante ("Rester connecté" via cookie HttpOnly)
+  app.get('/api/auth/session', async (req, res) => {
+    const { hasCookie, user, token } = await resolveCookieSessionUser(req);
+    if (!user || !token) {
+      if (hasCookie) {
+        res.setHeader('Set-Cookie', clearSessionCookieHeader(req));
+      }
+      return res.json({ authenticated: false, user: null });
+    }
+    res.setHeader(
+      'Set-Cookie',
+      buildSessionCookieHeader(req, token, SESSION_TTL_REMEMBER_SECONDS)
+    );
+    return res.json({ authenticated: true, user, token });
+  });
+
+  // Déconnexion explicite : efface le cookie HttpOnly de session
+  app.post('/api/auth/logout', (req, res) => {
+    if (req.headers.cookie && !verifySameOriginOrCustomHeader(req)) {
+      return res.status(403).json({ error: 'Requête cross-origin refusée.' });
+    }
+    res.setHeader('Set-Cookie', clearSessionCookieHeader(req));
+    return res.json({ ok: true });
+  });
+
   // Connexion par téléphone + mot de passe (superadmin / admin) OU n° appartement 29..64 (utilisateur)
   app.post('/api/auth/login', async (req, res) => {
     const identifier = typeof req.body?.identifier === 'string' ? req.body.identifier : '';
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const rememberMe = req.body?.rememberMe === true;
     const key = loginKey(req);
     const entry = loginAttempts.get(key);
     if (entry && entry.resetAt > Date.now() && entry.count >= LOGIN_MAX) {
@@ -113,8 +189,16 @@ async function startServer() {
       return;
     }
     try {
-      const result = await loginWithCredentials(identifier, password);
+      const result = await loginWithCredentials(identifier, password, rememberMe);
       loginAttempts.delete(key);
+      if (rememberMe) {
+        res.setHeader(
+          'Set-Cookie',
+          buildSessionCookieHeader(req, result.token, SESSION_TTL_REMEMBER_SECONDS)
+        );
+      } else {
+        res.setHeader('Set-Cookie', clearSessionCookieHeader(req));
+      }
       res.json(result);
     } catch (error: unknown) {
       const message =
@@ -134,6 +218,7 @@ async function startServer() {
     const password = typeof req.body?.password === 'string' ? req.body.password : '';
     const installCode =
       typeof req.body?.installCode === 'string' ? req.body.installCode : undefined;
+    const rememberMe = req.body?.rememberMe !== false;
 
     try {
       const result = await bootstrapSuperAdmin({
@@ -141,7 +226,16 @@ async function startServer() {
         displayName,
         password,
         installCode,
+        rememberMe,
       });
+      if (rememberMe) {
+        res.setHeader(
+          'Set-Cookie',
+          buildSessionCookieHeader(req, result.token, SESSION_TTL_REMEMBER_SECONDS)
+        );
+      } else {
+        res.setHeader('Set-Cookie', clearSessionCookieHeader(req));
+      }
       res.json(result);
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'Action impossible.';

@@ -29,6 +29,13 @@ import {
   STAFF_CREATABLE_ROLES,
   getDelegateBlocForRole,
 } from '../lib/permissions';
+import { isApartmentConfigured } from '../lib/residence';
+
+function delegateRoleForBloc(bloc: string): 'delegue_a' | 'delegue_b' | 'delegue_c' {
+  if (bloc === 'B') return 'delegue_b';
+  if (bloc === 'C') return 'delegue_c';
+  return 'delegue_a';
+}
 
 interface UsersRolesViewProps {
   currentUser: AppUser;
@@ -79,11 +86,10 @@ export function UsersRolesView({
   const [showApartmentAccounts, setShowApartmentAccounts] = useState(false);
   const [aptSearchQuery, setAptSearchQuery] = useState('');
 
-  // Attribution de profil à un appartement existant (pas de création de compte)
+  // Attribution de profil à un appartement existant configuré
   const [showAssignPanel, setShowAssignPanel] = useState(false);
   const [assignAptId, setAssignAptId] = useState<string>('');
   const [assignRole, setAssignRole] = useState<StaffCreatableRole>('tresorier');
-  const [assignBloc, setAssignBloc] = useState<'' | 'A' | 'B' | 'C'>('');
   const [assigning, setAssigning] = useState(false);
 
   // Gestion des mots de passe
@@ -166,10 +172,24 @@ export function UsersRolesView({
     [apartments]
   );
 
+  const configuredApartments = useMemo(
+    () => sortedApartments.filter((a) => isApartmentConfigured(a)),
+    [sortedApartments]
+  );
+
+  const configuredOccupantUsers = useMemo(
+    () =>
+      occupantUsers.filter((u) => {
+        const apt = apartments.find((a) => a.id === u.apartmentId);
+        return Boolean(apt && isApartmentConfigured(apt));
+      }),
+    [occupantUsers, apartments]
+  );
+
   const selectedAptUser = useMemo(
     () =>
-      occupantUsers.find((u) => String(u.id) === selectedAptUserId) || null,
-    [occupantUsers, selectedAptUserId]
+      configuredOccupantUsers.find((u) => String(u.id) === selectedAptUserId) || null,
+    [configuredOccupantUsers, selectedAptUserId]
   );
 
   const handleToggleRolePermission = async (
@@ -258,33 +278,34 @@ export function UsersRolesView({
   const handleAssignApartmentRole = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!assignAptId) {
-      setError('Veuillez choisir un appartement dans la liste.');
+      setError('Veuillez choisir un appartement configuré dans la liste.');
+      return;
+    }
+    const chosenApt = configuredApartments.find((a) => String(a.id) === assignAptId);
+    if (!chosenApt) {
+      setError("Renseignez d'abord le nom du propriétaire et le téléphone de cet appartement.");
       return;
     }
     setAssigning(true);
     setError(null);
     setSuccessMsg(null);
-    const forcedBloc = getDelegateBlocForRole(assignRole);
+    const isDelegate = getDelegateBlocForRole(assignRole) !== null;
+    const resolvedRole = isDelegate ? delegateRoleForBloc(chosenApt.bloc) : assignRole;
     try {
       await apiRequest(authCred, '/api/users/assign-apartment', {
         method: 'POST',
         body: JSON.stringify({
-          apartmentId: Number(assignAptId),
-          role: assignRole,
-          blocReferent:
-            forcedBloc ?? (assignRole === 'admin' && assignBloc ? assignBloc : null),
+          apartmentId: chosenApt.id,
+          role: resolvedRole,
+          blocReferent: isDelegate ? chosenApt.bloc : null,
         }),
       });
-      const chosenApt = apartments.find((a) => String(a.id) === assignAptId);
       setAssignAptId('');
-      setAssignBloc('');
       setShowAssignPanel(false);
       await loadUsers();
       await onChanged();
       setSuccessMsg(
-        chosenApt
-          ? `${trRole(assignRole)} · ${t('apptPrefix')} ${chosenApt.numero}`
-          : trRole(assignRole)
+        `${trRole(resolvedRole)} · ${t('apptPrefix')} ${chosenApt.numero}`
       );
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Attribution impossible.');
@@ -328,21 +349,30 @@ export function UsersRolesView({
 
   if (loading) {
     return (
-      <div className="bg-white rounded-2xl shadow-elevated-table border border-slate-200/70 p-8 text-center text-sm text-slate-500">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-elevated-table border border-slate-200/70 dark:border-slate-800 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
         {t('loadingUsers')}
       </div>
     );
   }
 
   const isSuperAdmin = currentUser.role === 'super_admin';
-  const forcedAssignBloc = getDelegateBlocForRole(assignRole);
   const selectedAssignApt =
-    apartments.find((a) => String(a.id) === assignAptId) || null;
+    configuredApartments.find((a) => String(a.id) === assignAptId) || null;
+  const assignRoleOptions = useMemo<StaffCreatableRole[]>(() => {
+    if (!selectedAssignApt) {
+      return ['tresorier', 'delegue_a', 'controleur', 'admin'];
+    }
+    return ['tresorier', delegateRoleForBloc(selectedAssignApt.bloc), 'controleur', 'admin'];
+  }, [selectedAssignApt]);
+  const effectiveAssignRole: StaffCreatableRole =
+    getDelegateBlocForRole(assignRole) !== null && selectedAssignApt
+      ? delegateRoleForBloc(selectedAssignApt.bloc)
+      : assignRole;
 
   return (
     <div className="space-y-5">
       {/* Navigation interne sobre en 3 volets */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white rounded-2xl shadow-control border border-slate-200/80 p-2.5">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-slate-900 rounded-2xl shadow-control border border-slate-200/80 dark:border-slate-800 p-2.5">
         <div className="flex flex-wrap gap-1.5">
           {(
             [
@@ -374,10 +404,10 @@ export function UsersRolesView({
                   setError(null);
                   setSuccessMsg(null);
                 }}
-                className={`inline-flex items-center gap-1.5 min-h-[40px] px-3.5 rounded-xl text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                className={`inline-flex items-center gap-1.5 min-h-[42px] px-3.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'bg-[#16324F] text-white shadow-sm'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
+                    ? 'bg-blue-700 dark:bg-blue-600 text-white shadow-sm'
+                    : 'text-slate-700 dark:text-slate-300 hover:text-[#0F2942] dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -391,7 +421,7 @@ export function UsersRolesView({
           <button
             type="button"
             onClick={() => setShowAssignPanel((prev) => !prev)}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 rounded-xl bg-[#16324F] text-white text-xs font-semibold shadow-sm hover:bg-[#1E4266] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-bold shadow-sm hover:bg-blue-800 dark:hover:bg-blue-500 transition-colors cursor-pointer whitespace-nowrap shrink-0"
           >
             <UserPlus className="w-4 h-4" />
             <span>{t('assignProfileBtn')}</span>
@@ -403,7 +433,7 @@ export function UsersRolesView({
             type="button"
             disabled={savingRolePerm === 'reset'}
             onClick={handleResetDefaultPermissions}
-            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-[#0F2942] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>{t('defaultBtn')}</span>
@@ -414,13 +444,13 @@ export function UsersRolesView({
       {error && (
         <div
           role="alert"
-          className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm shadow-control"
+          className="p-3.5 rounded-xl bg-red-50 dark:bg-rose-950/45 border border-red-200 dark:border-rose-800/70 text-red-800 dark:text-rose-200 text-sm shadow-control"
         >
           {error}
         </div>
       )}
       {successMsg && (
-        <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm shadow-control">
+        <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-200 text-sm shadow-control">
           {successMsg}
         </div>
       )}
@@ -428,16 +458,16 @@ export function UsersRolesView({
       {/* VOLET 1 : DÉFINITION DES DROITS PAR PROFIL */}
       {subTab === 'rights' && (
         <div className="space-y-4">
-          <p className="text-xs text-slate-600 px-1">
+          <p className="text-xs text-slate-600 dark:text-slate-400 px-1">
             {t('rolesSeparationDesc')}
           </p>
 
           {/* Desktop : Tableau complet des 8 profils groupé par domaine */}
-          <div className="hidden lg:block bg-white rounded-2xl shadow-elevated-table border border-slate-200/70 overflow-hidden">
+          <div className="hidden lg:block bg-white dark:bg-slate-900 rounded-2xl shadow-elevated-table border border-slate-200/70 dark:border-slate-800 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-start border-collapse text-sm">
                 <thead>
-                  <tr className="bg-[#16324F] text-white text-xs font-semibold">
+                  <tr className="bg-[#0F2942] dark:bg-slate-800 text-white text-xs font-semibold">
                     <th className="py-3.5 px-5">{t('rightColHeader')}</th>
                     <th className="py-3.5 px-3 text-center whitespace-nowrap">
                       {trRoleShort('super_admin')}
@@ -476,7 +506,7 @@ export function UsersRolesView({
                 </tbody>
               </table>
             </div>
-            <div className="px-5 py-3 bg-slate-50/70 border-t border-slate-100 text-xs text-slate-500">
+            <div className="px-5 py-3 bg-slate-50/70 dark:bg-slate-800/40 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400">
               {t('delegatesScopeNote')}
             </div>
           </div>
@@ -486,9 +516,9 @@ export function UsersRolesView({
             {EDITABLE_ROLES.map((r) => (
               <div
                 key={r}
-                className="bg-white rounded-2xl shadow-control border border-slate-200/80 overflow-hidden"
+                className="bg-white dark:bg-slate-900 rounded-2xl shadow-control border border-slate-200/80 dark:border-slate-800 overflow-hidden"
               >
-                <div className="bg-[#16324F] px-4 py-3 text-white">
+                <div className="bg-[#0F2942] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 py-3 text-white">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span>{trRole(r)}</span>
                     {getDelegateBlocForRole(r) && (
@@ -509,10 +539,10 @@ export function UsersRolesView({
                     );
                     return (
                       <div key={domain}>
-                        <div className="bg-slate-50 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-[#16324F] border-y border-slate-200/70">
+                        <div className="bg-slate-50 dark:bg-slate-800/80 px-4 py-2 text-[11px] font-bold uppercase tracking-wide text-[#16324F] dark:text-slate-200 border-y border-slate-200/70 dark:border-slate-800">
                           {trDomain(domain)}
                         </div>
-                        <div className="divide-y divide-slate-100">
+                        <div className="divide-y divide-slate-100 dark:divide-slate-800">
                           {domainPerms.map((perm) => {
                             const checked = localPerms[r]?.[perm.key] ?? false;
                             const busy = savingRolePerm === `${r}:${perm.key}`;
@@ -520,13 +550,13 @@ export function UsersRolesView({
                             return (
                               <label
                                 key={perm.key}
-                                className="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer"
+                                className="px-4 py-3 flex items-center justify-between gap-3 cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                               >
                                 <div className="min-w-0">
-                                  <div className="text-xs font-semibold text-[#16324F]">
+                                  <div className="text-xs font-semibold text-[#16324F] dark:text-slate-100">
                                     {permTxt.label}
                                   </div>
-                                  <div className="text-[11px] text-slate-500">
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
                                     {permTxt.description}
                                   </div>
                                 </div>
@@ -541,7 +571,7 @@ export function UsersRolesView({
                                       e.target.checked
                                     )
                                   }
-                                  className="w-5 h-5 rounded border-slate-300 accent-[#16324F] shrink-0"
+                                  className="w-5 h-5 rounded border-slate-300 dark:border-slate-600 accent-[#16324F] dark:accent-blue-500 shrink-0"
                                 />
                               </label>
                             );
@@ -563,9 +593,9 @@ export function UsersRolesView({
           {showAssignPanel && isSuperAdmin && (
             <form
               onSubmit={handleAssignApartmentRole}
-              className="bg-white rounded-2xl shadow-elevated-table border border-slate-200/80 overflow-hidden"
+              className="bg-white dark:bg-slate-900 rounded-2xl shadow-elevated-table border border-slate-200/80 dark:border-slate-800 overflow-hidden"
             >
-              <div className="bg-[#16324F] px-5 py-3.5 text-white flex items-center justify-between">
+              <div className="bg-[#0F2942] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-5 py-3.5 text-white flex items-center justify-between">
                 <div>
                   <h3 className="text-sm font-bold">
                     {t('assignProfileTitle')}
@@ -585,19 +615,39 @@ export function UsersRolesView({
               </div>
 
               <div className="p-5 space-y-4">
+                {configuredApartments.length === 0 && (
+                  <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/45 border border-amber-200 dark:border-amber-800/70 text-xs text-amber-900 dark:text-amber-200">
+                    {t('configureAptFirstNotice')}
+                  </div>
+                )}
+
                 <div className="grid sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                       {t('aptInListLabel')}
                     </label>
                     <select
                       required
+                      disabled={configuredApartments.length === 0}
                       value={assignAptId}
-                      onChange={(e) => setAssignAptId(e.target.value)}
-                      className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 text-sm bg-white font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F]"
+                      onChange={(e) => {
+                        const nextId = e.target.value;
+                        setAssignAptId(nextId);
+                        const nextApt = configuredApartments.find(
+                          (a) => String(a.id) === nextId
+                        );
+                        if (nextApt && getDelegateBlocForRole(assignRole) !== null) {
+                          setAssignRole(delegateRoleForBloc(nextApt.bloc));
+                        }
+                      }}
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 font-mono-tabular shadow-control disabled:bg-slate-100 dark:disabled:bg-slate-800/50 focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                     >
-                      <option value="">{t('chooseApt')}</option>
-                      {sortedApartments.map((a) => {
+                      <option value="">
+                        {configuredApartments.length === 0
+                          ? t('noConfiguredAptOption')
+                          : t('chooseApt')}
+                      </option>
+                      {configuredApartments.map((a) => {
                         const existingUser = usersList.find(
                           (u) => u.role !== 'super_admin' && u.apartmentId === a.id
                         );
@@ -607,86 +657,59 @@ export function UsersRolesView({
                             : '';
                         return (
                           <option key={a.id} value={a.id}>
-                            {t('apptPrefix')} {a.numero} ({t('colBloc')} {a.bloc})
-                            {a.occupantNom ? ` — ${a.occupantNom}` : ''}
+                            {t('apptPrefix')} {a.numero} ({t('colBloc')} {a.bloc}) — {a.occupantNom}
                             {roleTag}
                           </option>
                         );
                       })}
                     </select>
-                    {selectedAssignApt && (
-                      <p className="text-[11px] text-slate-500 mt-1">
-                        {t('personalLotProtected')} ({t('apptPrefix')} {selectedAssignApt.numero} · {t('colBloc')} {selectedAssignApt.bloc}).
-                      </p>
-                    )}
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                      {selectedAssignApt
+                        ? `${t('personalLotProtected')} (${t('apptPrefix')} ${selectedAssignApt.numero} · ${t('colBloc')} ${selectedAssignApt.bloc}).`
+                        : t('configuredLotsOnlyHint')}
+                    </p>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                       {t('roleToAssignLabel')}
                     </label>
                     <select
-                      value={assignRole}
-                      onChange={(e) => {
-                        const nextR = e.target.value as StaffCreatableRole;
-                        setAssignRole(nextR);
-                        const autoBloc = getDelegateBlocForRole(nextR);
-                        setAssignBloc(autoBloc ?? '');
-                      }}
-                      className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 text-sm bg-white shadow-control focus:outline-none focus:border-[#16324F]"
+                      value={effectiveAssignRole}
+                      disabled={configuredApartments.length === 0}
+                      onChange={(e) =>
+                        setAssignRole(e.target.value as StaffCreatableRole)
+                      }
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 text-sm bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 shadow-control disabled:bg-slate-100 dark:disabled:bg-slate-800/50 focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                     >
-                      {STAFF_CREATABLE_ROLES.map((r) => (
+                      {assignRoleOptions.map((r) => (
                         <option key={r} value={r}>
-                          {trRole(r)}
+                          {!selectedAssignApt && getDelegateBlocForRole(r)
+                            ? t('delegateAutoOption')
+                            : trRole(r)}
                         </option>
                       ))}
                     </select>
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      {trRoleDesc(assignRole)}
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                      {trRoleDesc(effectiveAssignRole)}
                     </p>
                   </div>
                 </div>
 
-                {assignRole === 'admin' && (
-                  <div className="sm:w-1/2">
-                    <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                      {t('blocRefOpt')}
-                    </label>
-                    <select
-                      value={assignBloc}
-                      onChange={(e) =>
-                        setAssignBloc(e.target.value as '' | 'A' | 'B' | 'C')
-                      }
-                      className="w-full min-h-[42px] px-3 rounded-xl border border-slate-200 text-sm bg-white shadow-control focus:outline-none focus:border-[#16324F]"
-                    >
-                      <option value="">{t('wholeResidence')}</option>
-                      <option value="A">{t('colBloc')} A</option>
-                      <option value="B">{t('colBloc')} B</option>
-                      <option value="C">{t('colBloc')} C</option>
-                    </select>
-                  </div>
-                )}
-
-                {forcedAssignBloc &&
-                  selectedAssignApt &&
-                  selectedAssignApt.bloc !== forcedAssignBloc && (
-                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900">
-                      {t('apptPrefix')} {selectedAssignApt.numero} ({t('colBloc')} {selectedAssignApt.bloc}) → {trRole(assignRole)} ({t('colBloc')} {forcedAssignBloc})
-                    </div>
-                  )}
-
-                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
                   <button
                     type="button"
                     onClick={() => setShowAssignPanel(false)}
-                    className="min-h-[40px] px-4 rounded-xl border border-slate-200 text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    className="min-h-[40px] px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
                   >
                     {t('cancel')}
                   </button>
                   <button
                     type="submit"
-                    disabled={assigning || !assignAptId}
-                    className="min-h-[40px] px-5 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] disabled:opacity-50 cursor-pointer"
+                    disabled={
+                      assigning || !assignAptId || configuredApartments.length === 0
+                    }
+                    className="min-h-[42px] px-5 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-bold hover:bg-blue-800 dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer"
                   >
                     {assigning ? t('assigningBtn') : t('assignThisProfileBtn')}
                   </button>
@@ -699,24 +722,34 @@ export function UsersRolesView({
           <div className="md:hidden space-y-2.5">
             {staffUsers.map((u) => {
               const isSuperAccount = u.role === 'super_admin';
-              const lockedBloc = getDelegateBlocForRole(u.role);
               const linkedApt = apartments.find((a) => a.id === u.apartmentId);
+              const linkedConfiguredApt =
+                linkedApt && isApartmentConfigured(linkedApt) ? linkedApt : null;
+              const lockedBloc = getDelegateBlocForRole(u.role);
+              const scopeLabel = lockedBloc
+                ? `${t('scopeBloc')} ${linkedApt?.bloc || lockedBloc}`
+                : t('wholeResidence');
+              const roleChoices = linkedConfiguredApt
+                ? EDITABLE_ROLES.filter(
+                    (r) =>
+                      !getDelegateBlocForRole(r) ||
+                      r === delegateRoleForBloc(linkedConfiguredApt.bloc)
+                  )
+                : EDITABLE_ROLES;
               return (
                 <div
                   key={u.id}
-                  className={`bg-white rounded-2xl border border-slate-200/80 shadow-control p-4 space-y-3 ${
+                  className={`bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-control p-4 space-y-3 ${
                     !u.isActive ? 'opacity-65' : ''
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
-                      <div className="text-sm font-bold text-[#16324F] truncate">
-                        {linkedApt
-                          ? `${t('apptPrefix')} ${linkedApt.numero}${linkedApt.occupantNom ? ` · ${linkedApt.occupantNom}` : ''}`
-                          : u.displayName || t('managerFallback')}
+                      <div className="text-sm font-bold text-[#16324F] dark:text-slate-100 truncate">
+                        {linkedApt?.occupantNom || u.displayName || t('managerFallback')}
                       </div>
-                      <div className="text-xs font-mono-tabular text-slate-500">
-                        {u.username || u.phone || u.email}
+                      <div className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
+                        ID : {u.username || u.phone || u.email}
                       </div>
                     </div>
                     {isSuperAdmin && !isSuperAccount ? (
@@ -727,59 +760,75 @@ export function UsersRolesView({
                           handleUpdateUser(u.id, { isActive: !u.isActive })
                         }
                         className={`text-xs font-semibold cursor-pointer ${
-                          u.isActive ? 'text-emerald-700' : 'text-rose-700'
+                          u.isActive
+                            ? 'text-emerald-700 dark:text-emerald-400'
+                            : 'text-rose-700 dark:text-rose-400'
                         }`}
                       >
                         {u.isActive ? t('active') : t('suspended')}
                       </button>
                     ) : (
-                      <span className="text-xs font-semibold text-emerald-700">
+                      <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                         {t('active')}
                       </span>
                     )}
                   </div>
 
-                  {isSuperAdmin && !isSuperAccount ? (
-                    <div className="grid grid-cols-2 gap-2">
-                      <select
-                        value={u.role}
-                        disabled={savingId === u.id}
-                        onChange={(e) =>
-                          handleUpdateUser(u.id, {
-                            role: e.target.value as UserRole,
-                          })
-                        }
-                        className="min-h-[40px] px-2.5 rounded-xl border border-slate-200 text-xs font-medium bg-white"
-                      >
-                        {EDITABLE_ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {trRole(r)}
-                          </option>
-                        ))}
-                      </select>
+                  {isSuperAdmin ? (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {!isSuperAccount ? (
+                        <select
+                          value={u.role}
+                          disabled={savingId === u.id}
+                          onChange={(e) =>
+                            handleUpdateUser(u.id, {
+                              role: e.target.value as UserRole,
+                            })
+                          }
+                          className="min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-medium bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100"
+                        >
+                          {roleChoices.map((r) => (
+                            <option key={r} value={r}>
+                              {trRole(r)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <div className="text-xs font-semibold text-[#16324F] dark:text-slate-200 flex items-center">
+                          {trRole(u.role)} · {scopeLabel}
+                        </div>
+                      )}
 
                       <select
-                        value={lockedBloc ?? (u.blocReferent ?? '')}
-                        disabled={savingId === u.id || Boolean(lockedBloc)}
+                        value={linkedConfiguredApt ? linkedConfiguredApt.id : ''}
+                        disabled={
+                          savingId === u.id || configuredApartments.length === 0
+                        }
                         onChange={(e) =>
                           handleUpdateUser(u.id, {
-                            blocReferent: e.target.value
-                              ? (e.target.value as 'A' | 'B' | 'C')
+                            apartmentId: e.target.value
+                              ? Number(e.target.value)
                               : null,
                           })
                         }
-                        className="min-h-[40px] px-2.5 rounded-xl border border-slate-200 text-xs bg-white disabled:bg-slate-100"
+                        className="min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 font-mono-tabular disabled:bg-slate-100 dark:disabled:bg-slate-800/50"
                       >
-                        <option value="">{t('allBlocs')}</option>
-                        <option value="A">{t('colBloc')} A</option>
-                        <option value="B">{t('colBloc')} B</option>
-                        <option value="C">{t('colBloc')} C</option>
+                        <option value="">
+                          {configuredApartments.length === 0
+                            ? t('noConfiguredAptOption')
+                            : t('none')}
+                        </option>
+                        {configuredApartments.map((a) => (
+                          <option key={a.id} value={a.id}>
+                            {t('apptPrefix')} {a.numero} · {t('colBloc')} {a.bloc} — {a.occupantNom}
+                          </option>
+                        ))}
                       </select>
                     </div>
                   ) : (
-                    <div className="text-xs font-semibold text-slate-700">
-                      {trRole(u.role)}
-                      {u.blocReferent ? ` · ${t('colBloc')} ${u.blocReferent}` : ''}
+                    <div className="text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {trRole(u.role)} · {scopeLabel}
+                      {linkedApt ? ` · ${t('apptPrefix')} ${linkedApt.numero}` : ''}
                     </div>
                   )}
                 </div>
@@ -788,39 +837,52 @@ export function UsersRolesView({
           </div>
 
           {/* Desktop : Table légère des responsables en fonction uniquement */}
-          <div className="hidden md:block bg-white rounded-2xl shadow-elevated-table border border-slate-200/70 overflow-hidden">
+          <div className="hidden md:block bg-white dark:bg-slate-900 rounded-2xl shadow-elevated-table border border-slate-200/70 dark:border-slate-800 overflow-hidden">
             <div className="overflow-x-auto">
               <table className="w-full text-start border-collapse text-sm">
                 <thead>
-                  <tr className="bg-[#16324F] text-white text-xs font-semibold">
-                    <th className="py-3.5 px-4">{t('colAccountApt')}</th>
-                    <th className="py-3.5 px-4">{t('colAssignedProfile')}</th>
-                    <th className="py-3.5 px-4">{t('colBlocScope')}</th>
-                    <th className="py-3.5 px-4">{t('colPersonalLot')}</th>
+                  <tr className="bg-[#0F2942] dark:bg-slate-800 text-white text-xs font-semibold">
+                    <th className="py-3.5 px-4">{t('staffHeader')}</th>
+                    <th className="py-3.5 px-4">{t('colRoleScope')}</th>
+                    <th className="py-3.5 px-4">{t('colLinkedLot')}</th>
                     {isSuperAdmin && <th className="py-3.5 px-4 text-end">{t('colAccess')}</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {staffUsers.map((u) => {
                     const isSuperAccount = u.role === 'super_admin';
-                    const lockedBloc = getDelegateBlocForRole(u.role);
                     const linkedApt = apartments.find((a) => a.id === u.apartmentId);
+                    const linkedConfiguredApt =
+                      linkedApt && isApartmentConfigured(linkedApt)
+                        ? linkedApt
+                        : null;
+                    const lockedBloc = getDelegateBlocForRole(u.role);
+                    const scopeLabel = lockedBloc
+                      ? `${t('scopeBloc')} ${linkedApt?.bloc || lockedBloc}`
+                      : t('wholeResidence');
+                    const roleChoices = linkedConfiguredApt
+                      ? EDITABLE_ROLES.filter(
+                          (r) =>
+                            !getDelegateBlocForRole(r) ||
+                            r === delegateRoleForBloc(linkedConfiguredApt.bloc)
+                        )
+                      : EDITABLE_ROLES;
                     return (
                       <tr
                         key={u.id}
                         className={`transition-colors ${
                           !u.isActive
-                            ? 'bg-slate-50/70 opacity-65'
-                            : 'hover:bg-slate-50/80'
+                            ? 'bg-slate-50/70 dark:bg-slate-800/40 opacity-65'
+                            : 'hover:bg-slate-50/80 dark:hover:bg-slate-800/50'
                         }`}
                       >
                         <td className="py-3.5 px-4">
-                          <div className="font-semibold text-[#16324F]">
-                            {linkedApt
-                              ? `${t('apptPrefix')} ${linkedApt.numero}${linkedApt.occupantNom ? ` · ${linkedApt.occupantNom}` : ''}`
-                              : u.displayName || t('managerFallback')}
+                          <div className="font-semibold text-[#16324F] dark:text-slate-100">
+                            {linkedApt?.occupantNom ||
+                              u.displayName ||
+                              t('managerFallback')}
                           </div>
-                          <div className="text-xs font-mono-tabular text-slate-500">
+                          <div className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
                             ID : {u.username || u.phone || u.email}
                           </div>
                         </td>
@@ -834,73 +896,69 @@ export function UsersRolesView({
                                   role: e.target.value as UserRole,
                                 })
                               }
-                              className="min-h-[38px] px-2.5 rounded-lg border border-slate-200 text-xs font-medium bg-white shadow-control focus:outline-none focus:border-[#16324F]"
+                              className="min-h-[38px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-medium bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                             >
-                              {EDITABLE_ROLES.map((r) => (
+                              {roleChoices.map((r) => (
                                 <option key={r} value={r}>
                                   {trRole(r)}
                                 </option>
                               ))}
                             </select>
                           ) : (
-                            <span className="text-xs font-bold text-[#16324F]">
+                            <span className="text-xs font-bold text-[#16324F] dark:text-slate-100">
                               {trRole(u.role)}
                             </span>
                           )}
-                          <div className="text-[11px] text-slate-500 mt-1 max-w-xs">
-                            {trRoleDesc(u.role)}
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1 max-w-xs">
+                            <span className="font-semibold text-slate-700 dark:text-slate-300">
+                              {scopeLabel}
+                            </span>{' '}
+                            · {trRoleDesc(u.role)}
                           </div>
                         </td>
                         <td className="py-3.5 px-4">
                           {isSuperAdmin ? (
-                            <select
-                              value={lockedBloc ?? (u.blocReferent ?? '')}
-                              disabled={savingId === u.id || Boolean(lockedBloc)}
-                              onChange={(e) =>
-                                handleUpdateUser(u.id, {
-                                  blocReferent: e.target.value
-                                    ? (e.target.value as 'A' | 'B' | 'C')
-                                    : null,
-                                })
-                              }
-                              className="min-h-[38px] px-2.5 rounded-lg border border-slate-200 text-xs bg-white shadow-control disabled:bg-slate-100 focus:outline-none focus:border-[#16324F]"
-                            >
-                              <option value="">{t('none')}</option>
-                              <option value="A">{t('colBloc')} A</option>
-                              <option value="B">{t('colBloc')} B</option>
-                              <option value="C">{t('colBloc')} C</option>
-                            </select>
-                          ) : (
-                            <span className="text-xs text-slate-700">
-                              {u.blocReferent ? `${t('colBloc')} ${u.blocReferent}` : '—'}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4">
-                          {isSuperAdmin ? (
-                            <select
-                              value={u.apartmentId ?? ''}
-                              disabled={savingId === u.id}
-                              onChange={(e) =>
-                                handleUpdateUser(u.id, {
-                                  apartmentId: e.target.value
-                                    ? Number(e.target.value)
-                                    : null,
-                                })
-                              }
-                              className="min-h-[38px] px-2.5 rounded-lg border border-slate-200 text-xs bg-white font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F]"
-                            >
-                              <option value="">{t('none')}</option>
-                              {apartments.map((a) => (
-                                <option key={a.id} value={a.id}>
-                                  {t('apptPrefix')} {a.numero} ({t('colBloc')} {a.bloc})
+                            <div className="space-y-1">
+                              <select
+                                value={
+                                  linkedConfiguredApt ? linkedConfiguredApt.id : ''
+                                }
+                                disabled={
+                                  savingId === u.id ||
+                                  configuredApartments.length === 0
+                                }
+                                onChange={(e) =>
+                                  handleUpdateUser(u.id, {
+                                    apartmentId: e.target.value
+                                      ? Number(e.target.value)
+                                      : null,
+                                  })
+                                }
+                                className="min-h-[38px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 font-mono-tabular shadow-control disabled:bg-slate-100 dark:disabled:bg-slate-800/50 focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
+                              >
+                                <option value="">
+                                  {configuredApartments.length === 0
+                                    ? t('noConfiguredAptOption')
+                                    : t('none')}
                                 </option>
-                              ))}
-                            </select>
+                                {configuredApartments.map((a) => (
+                                  <option key={a.id} value={a.id}>
+                                    {t('apptPrefix')} {a.numero} · {t('colBloc')}{' '}
+                                    {a.bloc} — {a.occupantNom}
+                                  </option>
+                                ))}
+                              </select>
+                              {linkedApt && !linkedConfiguredApt && (
+                                <p className="text-[11px] text-amber-700 dark:text-amber-400">
+                                  {t('incompleteLotBadge')}
+                                </p>
+                              )}
+                            </div>
                           ) : (
-                            <span className="text-xs font-mono-tabular text-slate-700">
-                              {apartments.find((a) => a.id === u.apartmentId)
-                                ?.numero || '—'}
+                            <span className="text-xs font-mono-tabular text-slate-700 dark:text-slate-300">
+                              {linkedApt
+                                ? `${t('apptPrefix')} ${linkedApt.numero} · ${t('colBloc')} ${linkedApt.bloc}`
+                                : '—'}
                             </span>
                           )}
                         </td>
@@ -915,14 +973,14 @@ export function UsersRolesView({
                                 }
                                 className={`text-xs font-semibold cursor-pointer ${
                                   u.isActive
-                                    ? 'text-emerald-700 hover:underline'
-                                    : 'text-red-700 hover:underline'
+                                    ? 'text-emerald-700 dark:text-emerald-400 hover:underline'
+                                    : 'text-red-700 dark:text-rose-400 hover:underline'
                                 }`}
                               >
                                 {u.isActive ? t('active') : t('suspended')}
                               </button>
                             ) : (
-                              <span className="text-xs font-semibold text-emerald-700">
+                              <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                                 {t('active')}
                               </span>
                             )}
@@ -937,33 +995,33 @@ export function UsersRolesView({
           </div>
 
           {/* Comptes appartements : masqués par défaut, affichés uniquement sur demande */}
-          <div className="bg-white rounded-2xl shadow-control border border-slate-200/80 overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-control border border-slate-200/80 dark:border-slate-800 overflow-hidden">
             <div className="p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <h3 className="text-sm font-bold text-[#16324F]">
-                  {t('aptAccountsTitle')} ({occupantUsers.length})
+                <h3 className="text-sm font-bold text-[#16324F] dark:text-slate-100">
+                  {t('aptAccountsTitle')} ({configuredOccupantUsers.length}/{occupantUsers.length})
                 </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   {t('aptAccountsSub')}
                 </p>
               </div>
 
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
                 <div className="relative sm:w-52">
-                  <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <Search className="w-4 h-4 text-slate-400 dark:text-slate-500 absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="search"
                     value={aptSearchQuery}
                     onChange={(e) => setAptSearchQuery(e.target.value)}
                     placeholder={t('searchAptPlaceholder')}
-                    className="w-full min-h-[40px] ps-9 pe-8 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:bg-white focus:outline-none focus:border-[#16324F]"
+                    className="w-full min-h-[40px] ps-9 pe-8 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-700 text-xs text-[#16324F] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:bg-white dark:focus:bg-slate-950 focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                   />
                   {aptSearchQuery && (
                     <button
                       type="button"
                       onClick={() => setAptSearchQuery('')}
                       aria-label={t('clearLabel')}
-                      className="absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                      className="absolute end-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -973,7 +1031,7 @@ export function UsersRolesView({
                 <button
                   type="button"
                   onClick={() => setShowApartmentAccounts((prev) => !prev)}
-                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-[#16324F] hover:bg-slate-50 cursor-pointer whitespace-nowrap"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-[#16324F] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer whitespace-nowrap"
                 >
                   {showApartmentAccounts ? (
                     <>
@@ -991,103 +1049,142 @@ export function UsersRolesView({
             </div>
 
             {(showApartmentAccounts || aptSearchQuery.trim().length > 0) && (
-              <div className="border-t border-slate-100 overflow-x-auto">
+              <div className="border-t border-slate-100 dark:border-slate-800 overflow-x-auto">
                 <table className="w-full text-start border-collapse text-sm">
                   <thead>
-                    <tr className="bg-slate-50 text-slate-600 text-xs font-semibold border-b border-slate-200">
+                    <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 text-xs font-semibold border-b border-slate-200 dark:border-slate-700">
                       <th className="py-3 px-4 text-start">{t('aptAccountHeader')}</th>
                       <th className="py-3 px-4 text-start">{t('colAssignedProfile')}</th>
                       <th className="py-3 px-4 text-start">{t('detailedBalancesCol')}</th>
                       {isSuperAdmin && <th className="py-3 px-4 text-end">{t('colAccess')}</th>}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {filteredOccupants.length === 0 ? (
                       <tr>
                         <td
                           colSpan={isSuperAdmin ? 4 : 3}
-                          className="py-6 px-4 text-center text-xs text-slate-500"
+                          className="py-6 px-4 text-center text-xs text-slate-500 dark:text-slate-400"
                         >
                           {t('noAptAccountMatch')} « {aptSearchQuery} ».
                         </td>
                       </tr>
                     ) : (
-                      filteredOccupants.map((u) => (
-                        <tr key={u.id} className="hover:bg-slate-50/70">
-                          <td className="py-2.5 px-4">
-                            <span className="font-semibold text-[#16324F] font-mono-tabular">
-                              {u.displayName}
-                            </span>
-                            <span className="text-xs text-slate-500 ms-2 font-mono-tabular">
-                              ID : {u.username}
-                            </span>
-                          </td>
-                          <td className="py-2.5 px-4">
-                            {isSuperAdmin ? (
-                              <select
-                                value={u.role}
-                                disabled={savingId === u.id}
-                                onChange={(e) =>
-                                  handleUpdateUser(u.id, {
-                                    role: e.target.value as UserRole,
-                                  })
-                                }
-                                className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 text-xs bg-white focus:outline-none focus:border-[#16324F]"
-                              >
-                                {EDITABLE_ROLES.map((r) => (
-                                  <option key={r} value={r}>
-                                    {trRole(r)}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <span className="text-xs">{trRole(u.role)}</span>
-                            )}
-                          </td>
-                          <td className="py-2.5 px-4">
-                            {isSuperAdmin ? (
-                              <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  checked={u.canViewDetailedBalances}
+                      filteredOccupants.map((u) => {
+                        const apt = apartments.find((a) => a.id === u.apartmentId);
+                        const configured = Boolean(apt && isApartmentConfigured(apt));
+                        const aptRoleChoices = apt
+                          ? EDITABLE_ROLES.filter(
+                              (r) =>
+                                !getDelegateBlocForRole(r) ||
+                                r === delegateRoleForBloc(apt.bloc)
+                            )
+                          : EDITABLE_ROLES;
+                        return (
+                          <tr
+                            key={u.id}
+                            className={
+                              configured
+                                ? 'hover:bg-slate-50/70 dark:hover:bg-slate-800/50'
+                                : 'bg-slate-50/50 dark:bg-slate-800/35 opacity-75'
+                            }
+                          >
+                            <td className="py-2.5 px-4">
+                              <div>
+                                <span className="font-semibold text-[#16324F] dark:text-slate-100 font-mono-tabular">
+                                  {apt
+                                    ? `${t('apptPrefix')} ${apt.numero}${apt.occupantNom ? ` · ${apt.occupantNom}` : ''}`
+                                    : u.displayName}
+                                </span>
+                                <span className="text-xs text-slate-500 dark:text-slate-400 ms-2 font-mono-tabular">
+                                  ID : {u.username}
+                                </span>
+                              </div>
+                              {!configured && (
+                                <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">
+                                  {t('incompleteLotBadge')}
+                                </p>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-4">
+                              {isSuperAdmin && configured ? (
+                                <select
+                                  value={u.role}
                                   disabled={savingId === u.id}
                                   onChange={(e) =>
                                     handleUpdateUser(u.id, {
-                                      canViewDetailedBalances: e.target.checked,
+                                      role: e.target.value as UserRole,
                                     })
                                   }
-                                  className="w-4 h-4 rounded border-slate-300 accent-[#16324F]"
-                                />
-                                <span>
-                                  {u.canViewDetailedBalances ? t('allowed') : t('byProfile')}
+                                  className="min-h-[36px] px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 text-xs bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
+                                >
+                                  {aptRoleChoices.map((r) => (
+                                    <option key={r} value={r}>
+                                      {trRole(r)}
+                                    </option>
+                                  ))}
+                                </select>
+                              ) : (
+                                <span className="text-xs text-slate-500 dark:text-slate-400">
+                                  {trRole(u.role)}
                                 </span>
-                              </label>
-                            ) : (
-                              <span className="text-xs text-slate-600">
-                                {u.canViewDetailedBalances ? t('allowed') : t('byProfile')}
-                              </span>
-                            )}
-                          </td>
-                          {isSuperAdmin && (
-                            <td className="py-2.5 px-4 text-end">
-                              <button
-                                type="button"
-                                disabled={savingId === u.id}
-                                onClick={() =>
-                                  handleUpdateUser(u.id, { isActive: !u.isActive })
-                                }
-                                className={`text-xs font-semibold cursor-pointer ${
-                                  u.isActive
-                                    ? 'text-emerald-700 hover:underline'
-                                    : 'text-red-700 hover:underline'
-                                }`}
-                              >
-                                {u.isActive ? t('active') : t('suspended')}
-                              </button>
+                              )}
                             </td>
-                          )}
-                        </tr>
-                      ))
+                            <td className="py-2.5 px-4">
+                              {isSuperAdmin && configured ? (
+                                <label className="inline-flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                                  <input
+                                    type="checkbox"
+                                    checked={u.canViewDetailedBalances}
+                                    disabled={savingId === u.id}
+                                    onChange={(e) =>
+                                      handleUpdateUser(u.id, {
+                                        canViewDetailedBalances: e.target.checked,
+                                      })
+                                    }
+                                    className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#16324F] dark:accent-blue-500"
+                                  />
+                                  <span>
+                                    {u.canViewDetailedBalances ? t('allowed') : t('byProfile')}
+                                  </span>
+                                </label>
+                              ) : (
+                                <span className="text-xs text-slate-500 dark:text-slate-400">
+                                  {configured
+                                    ? u.canViewDetailedBalances
+                                      ? t('allowed')
+                                      : t('byProfile')
+                                    : '—'}
+                                </span>
+                              )}
+                            </td>
+                            {isSuperAdmin && (
+                              <td className="py-2.5 px-4 text-end">
+                                {configured ? (
+                                  <button
+                                    type="button"
+                                    disabled={savingId === u.id}
+                                    onClick={() =>
+                                      handleUpdateUser(u.id, { isActive: !u.isActive })
+                                    }
+                                    className={`text-xs font-semibold cursor-pointer ${
+                                      u.isActive
+                                        ? 'text-emerald-700 dark:text-emerald-400 hover:underline'
+                                        : 'text-red-700 dark:text-rose-400 hover:underline'
+                                    }`}
+                                  >
+                                    {u.isActive ? t('active') : t('suspended')}
+                                  </button>
+                                ) : (
+                                  <span className="text-xs font-medium text-slate-400 dark:text-slate-500">
+                                    {t('inactiveAccount')}
+                                  </span>
+                                )}
+                              </td>
+                            )}
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -1100,19 +1197,19 @@ export function UsersRolesView({
       {/* VOLET 3 : GESTION DES MOTS DE PASSE */}
       {subTab === 'passwords' && (
         <div className="space-y-4">
-          <div className="bg-white rounded-2xl shadow-control border border-slate-200/80 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-control border border-slate-200/90 dark:border-slate-800 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h3 className="text-sm font-bold text-[#16324F]">
+              <h3 className="text-sm font-bold text-[#0F2942] dark:text-slate-100">
                 {t('myPersonalPwd')}
               </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                 {t('connectedAccount')} {currentUser.username || currentUser.phone || currentUser.email}
               </p>
             </div>
             <button
               type="button"
               onClick={onOpenOwnPasswordModal}
-              className="inline-flex items-center justify-center gap-2 min-h-[42px] px-4 rounded-xl bg-[#16324F] text-white text-xs font-semibold shadow-sm hover:bg-[#1E4266] cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-blue-700 dark:bg-blue-600 text-white text-xs font-bold shadow-sm hover:bg-blue-800 dark:hover:bg-blue-500 cursor-pointer whitespace-nowrap shrink-0"
             >
               <KeyRound className="w-4 h-4" />
               <span>{t('changeMyPwd')}</span>
@@ -1122,10 +1219,10 @@ export function UsersRolesView({
           {isSuperAdmin && (
             <>
               {/* Carte unique unifiée pour les mots de passe des appartements */}
-              <div className="bg-white rounded-2xl shadow-elevated-table border border-slate-200/70 overflow-hidden">
-                <div className="bg-[#16324F] px-4 sm:px-5 py-3 text-white flex items-center justify-between gap-2">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-elevated-table border border-slate-200/90 dark:border-slate-800 overflow-hidden">
+                <div className="bg-[#0F2942] dark:bg-slate-800/95 dark:border-b dark:border-slate-700/80 px-4 sm:px-5 py-3 text-white flex items-center justify-between gap-2">
                   <h3 className="text-sm font-bold">
-                    {t('aptPasswordsTitle')} ({occupantUsers.length})
+                    {t('aptPasswordsTitle')} ({configuredOccupantUsers.length}/{occupantUsers.length})
                   </h3>
                   <button
                     type="button"
@@ -1144,31 +1241,40 @@ export function UsersRolesView({
                 <div className="p-4 sm:p-5 space-y-4">
                   <div className="grid sm:grid-cols-2 gap-3 items-end">
                     <div>
-                      <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
                         {t('selectApt')}
                       </label>
                       <select
+                        disabled={configuredOccupantUsers.length === 0}
                         value={selectedAptUserId}
                         onChange={(e) => {
                           setSelectedAptUserId(e.target.value);
                           setCustomAptPassword('');
                         }}
-                        className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white text-sm font-mono-tabular shadow-control focus:outline-none focus:border-[#16324F]"
+                        className="w-full min-h-[44px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 text-sm font-mono-tabular shadow-control disabled:bg-slate-100 dark:disabled:bg-slate-800/50 focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                       >
-                        <option value="">{t('chooseNum')}</option>
-                        {occupantUsers.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {t('apptPrefix')} {u.username} ·{' '}
-                            {u.mustChangePassword ? t('initialState') : t('customState')}
-                          </option>
-                        ))}
+                        <option value="">
+                          {configuredOccupantUsers.length === 0
+                            ? t('noConfiguredAptOption')
+                            : t('chooseNum')}
+                        </option>
+                        {configuredOccupantUsers.map((u) => {
+                          const apt = apartments.find((a) => a.id === u.apartmentId);
+                          return (
+                            <option key={u.id} value={u.id}>
+                              {t('apptPrefix')} {u.username}
+                              {apt?.occupantNom ? ` · ${apt.occupantNom}` : ''} ·{' '}
+                              {u.mustChangePassword ? t('initialState') : t('customState')}
+                            </option>
+                          );
+                        })}
                       </select>
                     </div>
 
                     {selectedAptUser && (
-                      <div className="text-xs text-slate-600 sm:pb-2.5">
+                      <div className="text-xs text-slate-600 dark:text-slate-400 sm:pb-2.5">
                         {t('stateHeader')} :{' '}
-                        <span className="font-semibold text-[#16324F]">
+                        <span className="font-semibold text-[#16324F] dark:text-slate-100">
                           {selectedAptUser.mustChangePassword
                             ? `${t('initialState')} (N° ${selectedAptUser.username})`
                             : t('customState')}
@@ -1178,12 +1284,12 @@ export function UsersRolesView({
                   </div>
 
                   {selectedAptUser && (
-                    <div className="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center gap-2.5">
+                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center gap-2.5">
                       <button
                         type="button"
                         disabled={savingId === selectedAptUser.id}
                         onClick={() => handleResetPassword(selectedAptUser)}
-                        className="min-h-[42px] px-4 rounded-xl bg-[#16324F] text-white text-xs font-semibold hover:bg-[#1E4266] disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                        className="min-h-[42px] px-4 rounded-xl bg-[#16324F] dark:bg-blue-600 text-white text-xs font-semibold hover:bg-[#1E4266] dark:hover:bg-blue-500 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                       >
                         {t('resetToNumber')} ({selectedAptUser.username})
                       </button>
@@ -1194,7 +1300,7 @@ export function UsersRolesView({
                           value={customAptPassword}
                           onChange={(e) => setCustomAptPassword(e.target.value)}
                           placeholder={t('orTempPwd')}
-                          className="min-w-0 flex-1 min-h-[42px] px-3 rounded-xl border border-slate-200 text-xs shadow-control focus:outline-none focus:border-[#16324F]"
+                          className="min-w-0 flex-1 min-h-[42px] px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs shadow-control focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                         />
                         <button
                           type="button"
@@ -1205,7 +1311,7 @@ export function UsersRolesView({
                           onClick={() =>
                             handleResetPassword(selectedAptUser, customAptPassword)
                           }
-                          className="shrink-0 min-h-[42px] px-4 rounded-xl border border-slate-300 bg-white text-xs font-semibold text-[#16324F] hover:bg-slate-50 disabled:opacity-45 cursor-pointer whitespace-nowrap"
+                          className="shrink-0 min-h-[42px] px-4 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-[#16324F] dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-45 cursor-pointer whitespace-nowrap"
                         >
                           {t('setBtn')}
                         </button>
@@ -1215,36 +1321,60 @@ export function UsersRolesView({
                 </div>
 
                 {showAllAptPasswords && (
-                  <div className="border-t border-slate-100 overflow-x-auto">
+                  <div className="border-t border-slate-100 dark:border-slate-800 overflow-x-auto">
                     <table className="w-full text-start border-collapse text-sm">
                       <thead>
-                        <tr className="bg-slate-50 text-slate-600 text-xs font-semibold border-b border-slate-200">
+                        <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 text-xs font-semibold border-b border-slate-200 dark:border-slate-700">
                           <th className="py-2.5 px-4 text-start">{t('colApt')}</th>
                           <th className="py-2.5 px-4 text-start">{t('stateHeader')}</th>
                           <th className="py-2.5 px-4 text-end">{t('colAction')}</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100">
-                        {occupantUsers.map((u) => (
-                          <tr key={u.id} className="hover:bg-slate-50/70">
-                            <td className="py-2.5 px-4 font-mono-tabular font-semibold text-[#16324F]">
-                              {t('apptPrefix')} {u.username}
-                            </td>
-                            <td className="py-2.5 px-4 text-xs text-slate-600">
-                              {u.mustChangePassword ? t('initialState') : t('customState')}
-                            </td>
-                            <td className="py-2.5 px-4 text-end">
-                              <button
-                                type="button"
-                                disabled={savingId === u.id}
-                                onClick={() => handleResetPassword(u)}
-                                className="text-xs font-semibold text-[#16324F] hover:underline cursor-pointer"
-                              >
-                                {t('reset')} ({u.username})
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {occupantUsers.map((u) => {
+                          const apt = apartments.find((a) => a.id === u.apartmentId);
+                          const configured = Boolean(apt && isApartmentConfigured(apt));
+                          return (
+                            <tr
+                              key={u.id}
+                              className={
+                                configured
+                                  ? 'hover:bg-slate-50/70 dark:hover:bg-slate-800/50'
+                                  : 'bg-slate-50/50 dark:bg-slate-800/35 opacity-75'
+                              }
+                            >
+                              <td className="py-2.5 px-4 font-mono-tabular font-semibold text-[#16324F] dark:text-slate-100">
+                                {t('apptPrefix')} {u.username}
+                                {apt?.occupantNom ? ` · ${apt.occupantNom}` : ''}
+                              </td>
+                              <td className="py-2.5 px-4 text-xs text-slate-600 dark:text-slate-400">
+                                {configured ? (
+                                  u.mustChangePassword ? t('initialState') : t('customState')
+                                ) : (
+                                  <span className="text-amber-700 dark:text-amber-400">
+                                    {t('incompleteLotBadge')}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-4 text-end">
+                                {configured ? (
+                                  <button
+                                    type="button"
+                                    disabled={savingId === u.id}
+                                    onClick={() => handleResetPassword(u)}
+                                    className="text-xs font-semibold text-[#16324F] dark:text-blue-400 hover:underline cursor-pointer"
+                                  >
+                                    {t('reset')} ({u.username})
+                                  </button>
+                                ) : (
+                                  <span className="text-xs text-slate-400 dark:text-slate-500">
+                                    {t('inactiveAccount')}
+                                  </span>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
                       </tbody>
                     </table>
                   </div>
@@ -1252,41 +1382,44 @@ export function UsersRolesView({
               </div>
 
               {/* Mots de passe des responsables */}
-              <div className="bg-white rounded-2xl shadow-elevated-table border border-slate-200/70 overflow-hidden">
-                <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100">
-                  <h3 className="text-sm font-bold text-[#16324F]">
+              <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-elevated-table border border-slate-200/70 dark:border-slate-800 overflow-hidden">
+                <div className="px-4 sm:px-5 py-3.5 border-b border-slate-100 dark:border-slate-800">
+                  <h3 className="text-sm font-bold text-[#16324F] dark:text-slate-100">
                     {t('staffPasswordsTitle')} ({staffUsers.length})
                   </h3>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-start border-collapse text-sm">
                     <thead>
-                      <tr className="bg-slate-50 text-slate-600 text-xs font-semibold border-b border-slate-200">
+                      <tr className="bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 text-xs font-semibold border-b border-slate-200 dark:border-slate-700">
                         <th className="py-3 px-4 text-start">{t('staffHeader')}</th>
                         <th className="py-3 px-4 text-start">{t('profileHeader')}</th>
                         <th className="py-3 px-4 text-start">{t('stateHeader')}</th>
                         <th className="py-3 px-4 text-end">{t('colAction')}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {staffUsers.map((u) => {
                         const isSelf = u.id === currentUser.id;
                         const isEditing = editingStaffPwdId === u.id;
                         const draft = staffPasswordDrafts[u.id] || '';
                         return (
-                          <tr key={u.id} className="hover:bg-slate-50/70">
+                          <tr
+                            key={u.id}
+                            className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50"
+                          >
                             <td className="py-3 px-4">
-                              <div className="font-semibold text-[#16324F]">
+                              <div className="font-semibold text-[#16324F] dark:text-slate-100">
                                 {u.displayName}
                               </div>
-                              <div className="text-xs font-mono-tabular text-slate-500">
+                              <div className="text-xs font-mono-tabular text-slate-500 dark:text-slate-400">
                                 {u.username || u.phone || u.email}
                               </div>
                             </td>
-                            <td className="py-3 px-4 text-xs font-semibold text-slate-700">
+                            <td className="py-3 px-4 text-xs font-semibold text-slate-700 dark:text-slate-300">
                               {trRole(u.role)}
                             </td>
-                            <td className="py-3 px-4 text-xs text-slate-600">
+                            <td className="py-3 px-4 text-xs text-slate-600 dark:text-slate-400">
                               {u.mustChangePassword
                                 ? t('tempState')
                                 : t('customState')}
@@ -1296,7 +1429,7 @@ export function UsersRolesView({
                                 <button
                                   type="button"
                                   onClick={onOpenOwnPasswordModal}
-                                  className="text-xs font-semibold text-[#16324F] hover:underline cursor-pointer"
+                                  className="text-xs font-semibold text-[#16324F] dark:text-blue-400 hover:underline cursor-pointer"
                                 >
                                   {t('modifyMine')}
                                 </button>
@@ -1313,7 +1446,7 @@ export function UsersRolesView({
                                       }))
                                     }
                                     placeholder="6 car. min"
-                                    className="w-28 sm:w-32 min-h-[36px] px-2.5 rounded-lg border border-slate-300 text-xs focus:outline-none focus:border-[#16324F]"
+                                    className="w-28 sm:w-32 min-h-[36px] px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950/70 text-[#16324F] dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 text-xs focus:outline-none focus:border-[#16324F] dark:focus:border-blue-400"
                                   />
                                   <button
                                     type="button"
@@ -1321,14 +1454,14 @@ export function UsersRolesView({
                                       savingId === u.id || draft.trim().length < 6
                                     }
                                     onClick={() => handleResetPassword(u, draft)}
-                                    className="min-h-[36px] px-3 rounded-lg bg-[#16324F] text-white text-xs font-semibold disabled:opacity-45 cursor-pointer"
+                                    className="min-h-[36px] px-3 rounded-lg bg-[#16324F] dark:bg-blue-600 text-white text-xs font-semibold hover:bg-[#1E4266] dark:hover:bg-blue-500 disabled:opacity-45 cursor-pointer"
                                   >
                                     {t('validate')}
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => setEditingStaffPwdId(null)}
-                                    className="text-xs text-slate-500 hover:text-slate-800 cursor-pointer"
+                                    className="text-xs text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 cursor-pointer"
                                   >
                                     {t('cancel')}
                                   </button>
@@ -1337,7 +1470,7 @@ export function UsersRolesView({
                                 <button
                                   type="button"
                                   onClick={() => setEditingStaffPwdId(u.id)}
-                                  className="text-xs font-semibold text-[#16324F] hover:underline cursor-pointer"
+                                  className="text-xs font-semibold text-[#16324F] dark:text-blue-400 hover:underline cursor-pointer"
                                 >
                                   {t('modify')}
                                 </button>
@@ -1390,10 +1523,10 @@ function FragmentGroup({
 }) {
   return (
     <>
-      <tr className="bg-slate-50/95 border-y border-slate-200/80">
+      <tr className="bg-slate-50/95 dark:bg-slate-800/80 border-y border-slate-200/80 dark:border-slate-700/80">
         <td
           colSpan={EDITABLE_ROLES.length + 2}
-          className="py-2 px-5 text-[11px] font-bold uppercase tracking-wider text-[#16324F]"
+          className="py-2 px-5 text-[11px] font-bold uppercase tracking-wider text-[#16324F] dark:text-slate-200"
         >
           {trDomain(domain)}
         </td>
@@ -1403,11 +1536,13 @@ function FragmentGroup({
         return (
           <tr
             key={perm.key}
-            className="border-b border-slate-100 hover:bg-slate-50/70 transition-colors"
+            className="border-b border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
           >
             <td className="py-3.5 px-5">
-              <div className="font-semibold text-[#16324F]">{permText.label}</div>
-              <div className="text-xs text-slate-500 mt-0.5">
+              <div className="font-semibold text-[#16324F] dark:text-slate-100">
+                {permText.label}
+              </div>
+              <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {permText.description}
               </div>
             </td>
@@ -1418,7 +1553,7 @@ function FragmentGroup({
                 checked={true}
                 disabled
                 aria-label={`${permText.label} — ${trRole('super_admin')}`}
-                className="w-4 h-4 rounded border-slate-300 accent-[#16324F] opacity-60"
+                className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#16324F] dark:accent-blue-500 opacity-60"
               />
             </td>
 
@@ -1436,7 +1571,7 @@ function FragmentGroup({
                         onToggle(r, perm.key, e.target.checked)
                       }
                       aria-label={`${permText.label} — ${trRole(r)}`}
-                      className="w-4 h-4 rounded border-slate-300 accent-[#16324F] cursor-pointer disabled:cursor-not-allowed"
+                      className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-[#16324F] dark:accent-blue-500 cursor-pointer disabled:cursor-not-allowed"
                     />
                   </label>
                 </td>
