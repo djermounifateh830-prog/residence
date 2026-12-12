@@ -278,7 +278,7 @@ export function ApartmentDrawer({
         }
       );
       await onUpdated();
-      setSuccessMsg(`${t('saveNewIndexBtn')} ✓`);
+      onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Enregistrement impossible.');
     } finally {
@@ -308,7 +308,7 @@ export function ApartmentDrawer({
       });
       setShowStartingBalForm(false);
       await onUpdated();
-      setSuccessMsg('Soldes de départ du lot enregistrés et solde actuel ajusté.');
+      onClose();
     } catch (err: unknown) {
       setError(
         err instanceof Error
@@ -338,7 +338,7 @@ export function ApartmentDrawer({
       setPaymentRef('');
       setShowPaymentForm(false);
       await onUpdated();
-      setSuccessMsg('Encaissement enregistré et journalisé.');
+      onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Encaissement impossible.');
     } finally {
@@ -366,7 +366,7 @@ export function ApartmentDrawer({
         }),
       });
       await onUpdated();
-      setSuccessMsg('Fiche de l’appartement enregistrée.');
+      onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erreur de sauvegarde.');
     } finally {
@@ -391,7 +391,7 @@ export function ApartmentDrawer({
         }
       );
       await onUpdated();
-      setSuccessMsg('Statut (Occupé / Vide) mis à jour.');
+      onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erreur de mise à jour.');
     } finally {
@@ -414,9 +414,7 @@ export function ApartmentDrawer({
         }
       );
       await onUpdated();
-      setSuccessMsg(
-        'Index de départ enregistré. En attente de validation par un second administrateur.'
-      );
+      onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Erreur.');
     } finally {
@@ -435,9 +433,7 @@ export function ApartmentDrawer({
         { method: 'POST' }
       );
       await onUpdated();
-      setSuccessMsg(
-        "Index de départ validé en 2e contrôle. L'occupant peut maintenant le confirmer."
-      );
+      onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Validation impossible.');
     } finally {
@@ -463,11 +459,7 @@ export function ApartmentDrawer({
       );
       await onUpdated();
       setShowContestForm(false);
-      setSuccessMsg(
-        decision === 'confirme'
-          ? 'Votre index de départ est confirmé.'
-          : 'Contestation enregistrée. Vérification demandée.'
-      );
+      onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : 'Action impossible.');
     } finally {
